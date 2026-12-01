@@ -1,0 +1,25 @@
+docs/ui-contract.md
+  s_6dbbbc5ea0a41b::t_545dc65de5eb49 127,145
+TODO.md
+  s_6dbbbc5ea0a41b::t_545dc65de5eb49 120
+README.md
+  s_6dbbbc5ea0a41b::t_545dc65de5eb49 26,138,173
+docs/HANDOFF.md
+  s_6dbbbc5ea0a41b::t_545dc65de5eb49 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4b582df8dfd967fb17f1472d5bbf5ae7782174e3",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
