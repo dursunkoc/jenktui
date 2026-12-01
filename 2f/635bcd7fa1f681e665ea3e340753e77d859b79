@@ -1,0 +1,21 @@
+internal/ui/presets/presets_visible_test.go
+  s_6dbbbc5ea0a41b::t_297df582525fe3 13-15
+  s_6dbbbc5ea0a41b::t_d43fe050db17fd 1-4,6-12,16-48
+  s_6dbbbc5ea0a41b::t_076e70199e4158 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2f635bcd7fa1f681e665ea3e340753e77d859b79",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
