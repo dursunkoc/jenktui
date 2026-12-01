@@ -23,7 +23,7 @@ The quick way to a Collection or a Job from any screen after login: a filterable
 Requesting a new build of one or more Jobs, optionally supplying build parameters, by hand or from a **Preset**.
 
 **Preset**
-A named set of parameter values saved for a Job and applied when triggering it. A Preset belongs to a Job, not to a Collection or folder. One name can cover several Jobs, so a Trigger of many Jobs applies it to each Job that has it, and the others keep their defaults. A name never groups Jobs: Presets that share a name on different Jobs are separate, and are applied together only when those Jobs are triggered together. Passwords are never part of a Preset. A Preset is chosen in the preset step before the forms, from the **Jump**, or from the Presets screen, which lists every Preset grouped by Job; it is saved from the Trigger summary. A Rerun does not use Presets.
+A named set of parameter values saved for a Job and applied when triggering it. A Preset belongs to a Job, not to a Collection or folder. One name can cover several Jobs, so a Trigger of many Jobs applies it to each Job that has it, and the others keep their defaults. A name never groups Jobs: Presets that share a name on different Jobs are separate, and are applied together only when those Jobs are triggered together. Passwords are never part of a Preset. The preset step starts on the Preset last used (a Preset counts as used when a trigger with it starts). A Preset is chosen in the preset step before the forms, from the **Jump**, or from the Presets screen, which lists every Preset grouped by Job; it is saved from the Trigger summary. A Rerun does not use Presets.
 _Avoid_: template, profile.
 
 **Common Parameters**

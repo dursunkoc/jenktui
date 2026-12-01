@@ -73,6 +73,11 @@ func main() {
 // newDeps wires the screens together: Menu -> Catalog / Collections -> Trigger -> the Collection's Run Monitor.
 // newSys returns the operating-system integration (browser, clipboard,
 // notifications). Tests replace it so they never start a real process.
+// presetOpener is the wiring of the "open the Trigger for (job, preset)" entry
+// made by the latest newDeps, for the screens that start a trigger from a
+// preset (the Jump, the Presets screen) and for tests.
+var presetOpener func(*core.Session) core.PresetOpener
+
 var newSys = func() sysint.Sys { return sysint.New(os.Stdout) }
 
 func newDeps(dir string) entry.Deps {
@@ -193,35 +198,53 @@ func newDeps(dir string) entry.Deps {
 		}
 	}
 
-	triggerFor := func(s *core.Session) func(string, []string, map[string]core.JobName) core.Screen {
-		return func(collection string, jobKeys []string, names map[string]core.JobName) core.Screen {
-			return trigger.New(trigger.Deps{
-				Client:  client(s),
-				Names:   names,
-				Parent:  s.Config.ParentJob,
-				Presets: config.PresetFile{Path: presetsPath},
-				Next: func(started []trigger.Started) core.Screen {
-					runs := runsOf(started)
-					m := monitorFor(s, collection)
-					// Builds from jobs no one folder holds go to the Selection monitor,
-					// which has no folder to sync from.
-					if cs, err := config.LoadCollections(collectionsPath); err == nil && collection != collections.SelectionName {
-						if c := cs.Get(collection); c != nil {
-							monitor.SetJobs(m, c.Subtree(), nil)
-						}
+	// triggerDeps are the Trigger's dependencies for builds that go to the
+	// named Collection's Run Monitor.
+	triggerDeps := func(s *core.Session, collection string, names map[string]core.JobName) trigger.Deps {
+		return trigger.Deps{
+			Client:  client(s),
+			Names:   names,
+			Parent:  s.Config.ParentJob,
+			Presets: config.PresetFile{Path: presetsPath},
+			Next: func(started []trigger.Started) core.Screen {
+				runs := runsOf(started)
+				m := monitorFor(s, collection)
+				// Builds from jobs no one folder holds go to the Selection monitor,
+				// which has no folder to sync from.
+				if cs, err := config.LoadCollections(collectionsPath); err == nil && collection != collections.SelectionName {
+					if c := cs.Get(collection); c != nil {
+						monitor.SetJobs(m, c.Subtree(), nil)
 					}
+				}
+				if names != nil { // a preset opener has none: keep what the monitor has
 					monitor.SetNames(m, names)
 					monitorNames[m] = names
-					monitor.Add(m, runs)
-					// Forced on purpose, even for a kept monitor: it focuses the
-					// outcome of the new builds. They are queued or running, so they
-					// stay visible until they finish successfully.
-					monitor.HideSuccess(m, true)
-					return m
-				},
-			}, jobKeys)
+				}
+				monitor.Add(m, runs)
+				// Forced on purpose, even for a kept monitor: it focuses the
+				// outcome of the new builds. They are queued or running, so they
+				// stay visible until they finish successfully.
+				monitor.HideSuccess(m, true)
+				return m
+			},
 		}
 	}
+	triggerFor := func(s *core.Session) func(string, []string, map[string]core.JobName) core.Screen {
+		return func(collection string, jobKeys []string, names map[string]core.JobName) core.Screen {
+			return trigger.New(triggerDeps(s, collection, names), jobKeys)
+		}
+	}
+	// openPreset opens the Trigger for one job with a preset of it chosen, the
+	// builds going to the Selection Run Monitor whatever folders the job is in.
+	// The Jump and the Presets screen take it as a core.PresetOpener.
+	openPreset := func(s *core.Session) core.PresetOpener {
+		return func(job, preset string) core.Screen {
+			d := triggerDeps(s, collections.SelectionName, nil)
+			d.Preset = preset
+			return trigger.New(d, []string{job})
+		}
+	}
+	presetOpener = openPreset
 
 	// resolveCollection finds the Collection (case-insensitive) and reads the
 	// catalog to flag missing members and name Multibranch branches. It blocks,

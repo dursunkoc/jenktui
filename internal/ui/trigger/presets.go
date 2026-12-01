@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/paramsmerge"
+	"github.com/dursunkoc/jenktui/internal/presetview"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
 	"github.com/dursunkoc/jenktui/internal/ui/params"
 )
@@ -43,6 +44,9 @@ type PresetStore interface {
 var saveKey = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save preset"))
 
 const nameLimit = 40
+
+// maxNumbered is how many preset rows get a number key (1-9).
+const maxNumbered = 9
 
 // presetRow is one preset name on the step.
 type presetRow struct {
@@ -227,8 +231,25 @@ func (s *screen) presetKey(k tea.KeyMsg) (core.Screen, tea.Cmd) {
 		}
 		return s, nil
 	}
-	s.pmsg = ""
+	if s.renaming {
+		return s.renameKey(k, rows)
+	}
+	s.pmsg, s.pok = "", false
 	switch k.String() {
+	case "0", "1", "2", "3", "4", "5", "6", "7", "8", "9":
+		n := int(k.String()[0] - '0')
+		switch {
+		case n == 0:
+			s.resetFlow()
+			return s, s.startFlow()
+		case n <= min(len(rows), maxNumbered):
+			s.prow = n
+			return s, s.apply(rows[n-1])
+		}
+	case "r":
+		if s.prow > 0 {
+			return s, s.startRename(rows[s.prow-1])
+		}
 	case "up", "k":
 		s.prow = max(s.prow-1, 0)
 	case "down", "j":
@@ -275,13 +296,19 @@ func (s *screen) deletePreset(row presetRow) (core.Screen, tea.Cmd) {
 }
 
 func (s *screen) presetKeys() []key.Binding {
+	if s.renaming {
+		return []key.Binding{key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "rename")),
+			key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel"))}
+	}
 	if s.pdel {
 		return []key.Binding{key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "delete")),
 			key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "cancel"))}
 	}
-	ks := []key.Binding{key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "choose"))}
+	ks := []key.Binding{key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "choose")),
+		key.NewBinding(key.WithKeys("0", "1", "2", "3", "4", "5", "6", "7", "8", "9"), key.WithHelp("0-9", "choose"))}
 	if s.prow > 0 {
-		ks = append(ks, key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")))
+		ks = append(ks, key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename")),
+			key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")))
 	}
 	return append(ks, core.KeyUp, core.KeyDown, core.KeyBack)
 }
@@ -289,16 +316,20 @@ func (s *screen) presetKeys() []key.Binding {
 func (s *screen) presetView() string {
 	rows := s.presetRows()
 	s.prow = max(min(s.prow, len(rows)), 0)
-	lines := []string{"No preset (start from the defaults)"}
+	lines := []string{"0 No preset (start from the defaults)"}
 	width := 0
 	for _, r := range rows {
 		width = max(width, len([]rune(r.name)))
 	}
-	for _, r := range rows {
-		l := fmt.Sprintf("%-*s", width, r.name)
-		lines = append(lines, l)
+	for i, r := range rows {
+		num := "  "
+		if i < maxNumbered {
+			num = fmt.Sprintf("%d ", i+1)
+		}
+		lines = append(lines, num+fmt.Sprintf("%-*s", width, r.name))
 	}
-	body := max(s.h-len(s.notes)-8, 3)
+	free := max(s.h-len(s.notes)-8, 6)
+	body := min(len(lines), max(free/2, 3))
 	start := 0
 	if s.prow >= body {
 		start = s.prow - body + 1
@@ -317,7 +348,16 @@ func (s *screen) presetView() string {
 			b.WriteString("  " + lines[i] + count + "\n")
 		}
 	}
+	if s.prow > 0 {
+		pv := s.preview(rows[s.prow-1])
+		if room := max(free-body, 2); len(pv) > room {
+			pv = append(pv[:room-1], s.th.MutedTxt.Render("…"))
+		}
+		b.WriteString("\n" + strings.Join(pv, "\n") + "\n")
+	}
 	switch {
+	case s.renaming:
+		b.WriteString("\nRename preset: " + s.renIn.View())
 	case s.pdel && s.prow > 0:
 		r := rows[s.prow-1]
 		target := fmt.Sprintf("%d jobs", len(r.jobs))
@@ -325,10 +365,141 @@ func (s *screen) presetView() string {
 			target = s.name(r.jobs[0])
 		}
 		b.WriteString("\n" + fmt.Sprintf("Delete preset %s for %s? y/n", r.name, target))
+	case s.pmsg != "" && s.pok:
+		b.WriteString("\n" + s.th.MutedTxt.Render(s.pmsg))
 	case s.pmsg != "":
 		b.WriteString("\n" + s.th.FailTxt.Render(s.pmsg))
 	}
 	return b.String()
+}
+
+// preview is the shared preview of a preset row, grouped by job when several
+// jobs are triggered.
+func (s *screen) preview(r presetRow) []string {
+	var out []string
+	for _, j := range r.jobs {
+		vals, _ := s.presetEntry(j, r.name)
+		if len(s.jobs) > 1 {
+			out = append(out, s.th.Title.Render(s.name(j)))
+		}
+		for _, l := range presetview.Lines(s.defs[j], vals, max(s.w-4, 20)) {
+			out = append(out, s.th.MutedTxt.Render("  "+l))
+		}
+	}
+	return out
+}
+
+// lastUsedRow is the row (1-based, 0 for none) of the preset used most
+// recently by any of its jobs.
+func lastUsedRow(rows []presetRow, used map[string]map[string]time.Time) int {
+	best, at := 0, time.Time{}
+	for i, r := range rows {
+		for _, j := range r.jobs {
+			for n, t := range used[j] {
+				if strings.EqualFold(n, r.name) && t.After(at) {
+					best, at = i+1, t
+				}
+			}
+		}
+	}
+	return best
+}
+
+func (s *screen) startRename(row presetRow) tea.Cmd {
+	in := textinput.New()
+	in.Prompt, in.CharLimit, in.Width = "", nameLimit, 30
+	in.PlaceholderStyle, in.CompletionStyle = s.th.Placeholder, s.th.Placeholder
+	in.SetValue(row.name)
+	in.CursorEnd()
+	s.renIn, s.renaming, s.renRow = in, true, row.name
+	return s.renIn.Focus()
+}
+
+// renameKey handles every key while the rename prompt is open.
+func (s *screen) renameKey(k tea.KeyMsg, rows []presetRow) (core.Screen, tea.Cmd) {
+	switch k.String() {
+	case "esc":
+		s.renaming = false
+		return s, nil
+	case "enter":
+		s.renaming = false
+		for _, r := range rows {
+			if r.name == s.renRow {
+				s.rename(r, strings.TrimSpace(s.renIn.Value()))
+				break
+			}
+		}
+		return s, nil
+	}
+	var c tea.Cmd
+	s.renIn, c = s.renIn.Update(k)
+	return s, c
+}
+
+func (s *screen) renameFail(msg string) { s.pmsg, s.pok = msg, false }
+
+// rename renames the preset for the jobs on its row only.
+func (s *screen) rename(row presetRow, name string) {
+	switch {
+	case name == "":
+		s.renameFail("preset name is required")
+		return
+	case name == row.name:
+		return
+	}
+	for _, j := range row.jobs {
+		for n := range s.presets[j] {
+			if strings.EqualFold(n, name) && !strings.EqualFold(n, row.name) {
+				s.renameFail(fmt.Sprintf("%q already exists for %s", name, s.name(j)))
+				return
+			}
+		}
+	}
+	if err := s.deps.Presets.Rename(row.name, name, row.jobs); err != nil {
+		s.renameFail(err.Error())
+		return
+	}
+	for _, j := range row.jobs {
+		for n, v := range s.presets[j] {
+			if strings.EqualFold(n, row.name) {
+				delete(s.presets[j], n)
+				s.presets[j][name] = v
+			}
+		}
+	}
+	for i, r := range s.presetRows() {
+		if strings.EqualFold(r.name, name) {
+			s.prow = i + 1
+		}
+	}
+	target := fmt.Sprintf("%d jobs", len(row.jobs))
+	if len(row.jobs) == 1 {
+		target = s.name(row.jobs[0])
+	}
+	s.pmsg, s.pok = fmt.Sprintf("Renamed %s to %s for %s", row.name, name, target), true
+}
+
+// replacesNote tells which existing presets saving under the typed name
+// would overwrite, or "".
+func (s *screen) replacesNote() string {
+	name := strings.TrimSpace(s.nameIn.Value())
+	if name == "" {
+		return ""
+	}
+	_, saved := s.saveValues()
+	var hit []string
+	for _, j := range saved {
+		if _, ok := s.presetEntry(j, name); ok {
+			hit = append(hit, j)
+		}
+	}
+	switch len(hit) {
+	case 0:
+		return ""
+	case 1:
+		return fmt.Sprintf("  replaces %q for %s", name, s.name(hit[0]))
+	}
+	return fmt.Sprintf("  replaces %q for %d jobs", name, len(hit))
 }
 
 // summaryNotes are the lines between the summary's head and body, each
@@ -391,17 +562,9 @@ func (s *screen) fail(msg string) {
 	s.flash, s.flashErr = msg, true
 }
 
-// save stores the summary's values, passwords left out, under name.
-func (s *screen) save(name string) tea.Cmd {
-	if name == "" {
-		s.fail("preset name is required")
-		return nil
-	}
-	s.naming = false
-	if s.presetErr != nil {
-		s.fail("Presets are unavailable: " + s.presetErr.Error())
-		return nil
-	}
+// saveValues are the summary's values to store, passwords left out, and the
+// jobs that have any.
+func (s *screen) saveValues() (map[string]map[string]string, []string) {
 	values := map[string]map[string]string{}
 	var saved []string
 	for _, j := range s.jobs {
@@ -422,6 +585,21 @@ func (s *screen) save(name string) tea.Cmd {
 			saved = append(saved, j)
 		}
 	}
+	return values, saved
+}
+
+// save stores the summary's values, passwords left out, under name.
+func (s *screen) save(name string) tea.Cmd {
+	if name == "" {
+		s.fail("preset name is required")
+		return nil
+	}
+	s.naming = false
+	if s.presetErr != nil {
+		s.fail("Presets are unavailable: " + s.presetErr.Error())
+		return nil
+	}
+	values, saved := s.saveValues()
 	if len(values) == 0 {
 		s.fail("nothing to save")
 		return nil

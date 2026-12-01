@@ -49,6 +49,12 @@ type Deps struct {
 	// Presets stores named parameter values. nil turns the feature off: no
 	// preset step and no save key.
 	Presets PresetStore
+	// Preset, with one job, starts the flow with that job's preset already
+	// chosen (letter case ignored): the preset step is skipped and the summary
+	// opens with its values. Esc on the summary goes to the form, and Esc on
+	// the form leaves the screen. A preset the job no longer has is noted and
+	// the flow starts from the defaults. Ignored with Prefill or several jobs.
+	Preset string
 	// Next builds the screen shown after triggering (Replace). When nil a
 	// simple result list is shown.
 	Next func(started []Started) core.Screen
@@ -81,6 +87,7 @@ type loadedMsg struct {
 	res       []loadRes
 	presets   map[string]map[string]map[string]string
 	presetErr error
+	lastUsed  map[string]map[string]time.Time // job -> name -> last use; nil when unreadable
 }
 type doneMsg []Started
 
@@ -119,6 +126,10 @@ type screen struct {
 	prow        int  // cursor on the preset step
 	pdel        bool // delete confirm open
 	pmsg        string
+	pok         bool // pmsg is a result, not an error
+	renaming    bool
+	renRow      string // the preset being renamed
+	renIn       textinput.Model
 	applied     string // display name of the applied preset
 	saveName    string // prefill of the save prompt
 	presetNotes []string
@@ -183,6 +194,9 @@ func (s *screen) Init() tea.Cmd {
 			}
 			if len(ok) > 0 {
 				msg.presets, msg.presetErr = store.Load(ok)
+				if msg.presetErr == nil {
+					msg.lastUsed, _ = store.LastUsed(ok)
+				}
 			}
 		}
 		return msg
@@ -254,6 +268,11 @@ func (s *screen) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 }
 
 func (s *screen) forward(msg tea.Msg) tea.Cmd {
+	if s.st == stPreset && s.renaming {
+		var c tea.Cmd
+		s.renIn, c = s.renIn.Update(msg)
+		return c
+	}
 	if s.st == stSummary && s.naming {
 		var c tea.Cmd
 		s.nameIn, c = s.nameIn.Update(msg)
@@ -334,9 +353,19 @@ func (s *screen) loaded(m loadedMsg) (core.Screen, tea.Cmd) {
 			}
 		}
 	}
-	if len(s.presetRows()) > 0 {
+	if s.deps.Preset != "" && s.deps.Prefill == nil && len(s.jobs) == 1 {
+		for _, r := range s.presetRows() {
+			if strings.EqualFold(r.name, s.deps.Preset) {
+				return s, s.apply(r)
+			}
+		}
+		s.notes = append(s.notes, fmt.Sprintf("preset %q no longer exists, starting from the defaults", s.deps.Preset))
+		return s, s.startFlow()
+	}
+	if rows := s.presetRows(); len(rows) > 0 {
 		s.st = stPreset
 		s.sawStep = true
+		s.prow = lastUsedRow(rows, m.lastUsed)
 		return s, nil
 	}
 	return s, s.startFlow()
@@ -747,6 +776,17 @@ func (s *screen) fire() (core.Screen, tea.Cmd) {
 	s.st = stTriggering
 	jobs, c := s.jobs, s.deps.Client
 	final := s.final
+	// The jobs that got the chosen preset count it as used once their build
+	// starts.
+	applied, store := s.applied, s.deps.Presets
+	var withPreset []string
+	if applied != "" && store != nil {
+		for _, j := range jobs {
+			if _, ok := s.presetEntry(j, applied); ok {
+				withPreset = append(withPreset, j)
+			}
+		}
+	}
 	var secrets []string
 	for _, j := range jobs {
 		for _, d := range s.defs[j] {
@@ -769,6 +809,15 @@ func (s *screen) fire() (core.Screen, tea.Cmd) {
 			}()
 		}
 		wg.Wait()
+		var usedJobs []string
+		for i, j := range jobs {
+			if out[i].Err == nil && slicesIndex(withPreset, j) >= 0 {
+				usedJobs = append(usedJobs, j)
+			}
+		}
+		if len(usedJobs) > 0 {
+			_ = store.MarkUsed(applied, usedJobs, time.Now()) // the build has started: a failure here is not shown
+		}
 		return doneMsg(out)
 	}
 	return s, tea.Batch(s.spin.Tick, run)
@@ -840,7 +889,7 @@ func (s *screen) view() string {
 		case s.flash != "":
 			foot = s.th.MutedTxt.Render(s.flash)
 		case s.naming:
-			foot = "Preset name: " + s.nameIn.View()
+			foot = "Preset name: " + s.nameIn.View() + s.th.MutedTxt.Render(s.replacesNote())
 		}
 		if len(s.summary) > rows {
 			foot += s.th.MutedTxt.Render(fmt.Sprintf("  (%d-%d of %d lines, pgup/pgdn scroll)", s.scroll+1, end, len(s.summary)))

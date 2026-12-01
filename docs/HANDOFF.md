@@ -34,7 +34,8 @@ A Go 1.27 terminal UI for Jenkins built on Bubble Tea. The user supplies a Jenki
 | `internal/ui/entry` | Splash, first-run setup, login, menu. |
 | `internal/ui/catalog` | Job Catalog screen and the shared Branch Filter panel. |
 | `internal/ui/collections` | Collections tree (`tree.go`: folders and jobs, expand/collapse, select, trigger, move/copy), folder picker (`dest.go`), job picker. |
-| `internal/ui/params`, `internal/ui/trigger` | Parameter form widgets and the single/multi-job trigger flow, including the preset step (choose, save with `s`, delete with `d`). |
+| `internal/ui/params`, `internal/ui/trigger` | Parameter form widgets and the single/multi-job trigger flow, including the preset step (preview, last-used cursor, number keys, rename with `r`, delete with `d`, save with `s`) and starting from a given preset (`Deps.Preset`, `core.PresetOpener`). |
+| `internal/presetview` | The shared preset preview (`Lines`): plain data in, plain lines out, used by every screen that previews a preset. |
 | `internal/ui/monitor` | Per-Collection Run Monitor and its polling. `seams.go` lists the hooks features use; each feature lives in its own file (`actions.go`, `abort.go`, `rerun.go`, `testreport.go`, `notify.go`, `history.go`, `display.go`, `logview.go`, `logsave.go`). |
 
 Screens receive their dependencies through constructors (listers, factories, file paths) and never import each other. `main.go` is the only place that knows the whole graph. Keep it that way: it is what makes each screen testable with a fake.

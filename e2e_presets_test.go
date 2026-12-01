@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/dursunkoc/jenktui/internal/jenkins/jenkinstest"
+	"github.com/dursunkoc/jenktui/internal/ui/core"
 )
 
 func TestPresetSavedAndAppliedOnNextTrigger(t *testing.T) {
@@ -89,5 +90,164 @@ func TestPresetOnOneOfSeveralJobsKeepsTheOthersDefaults(t *testing.T) {
 	}
 	if w := triggerFor(t, f, "team/web/build"); w.Params.Get("B_ONLY") != "b" {
 		t.Fatalf("web trigger = %+v", w)
+	}
+}
+
+const twoPresets = `[[preset]]
+job = "team/api/deploy"
+name = "prod"
+last_used = "2026-11-01T10:00:00Z"
+
+[preset.values]
+ENV = "prod"
+REGION = "us"
+DRY_RUN = "true"
+API_KEY = "leak"
+OLD = "x"
+
+[[preset]]
+job = "team/api/deploy"
+name = "dev"
+
+[preset.values]
+ENV = "staging"
+`
+
+func presetsHarness(t *testing.T, f *jenkinstest.Server, toml string) *harness {
+	t.Helper()
+	h := newApp(t, f, withCollections(collectionsTOML("Ops", "team/api/deploy")))
+	writeFile(t, h.path("presets.toml"), toml)
+	h.loginOK()
+	h.openCollections()
+	h.openCollection("Ops")
+	return h
+}
+
+func TestPresetStepPreviewLastUsedCursorAndNumbers(t *testing.T) {
+	f := newFixture(t)
+	paramJob(f)
+	h := presetsHarness(t, f, twoPresets)
+	h.key("t")
+	h.expectTitle("Trigger")
+	// Sorted by name, numbered, the cursor on the last used one (prod).
+	h.expect("0 No preset (start from the defaults)", "1 dev", "2 prod")
+	h.expect("› 2 prod")
+	h.expect("ENV = prod", "REGION = us", "DRY_RUN = true",
+		"OLD = x (no longer a parameter)", "API_KEY = (asked when triggering)")
+	h.expectNot("leak")
+	h.expectNot("NOTES")
+	h.key("up")
+	h.expect("› 1 dev", "(same as defaults)")
+	h.key("2")
+	h.expect("Ready to trigger 1 job(s)", "  ENV = prod")
+	// Nothing was started: last_used is as it was.
+	if got := readFile(t, h.path("presets.toml")); got != twoPresets {
+		t.Fatalf("presets.toml changed:\n%s", got)
+	}
+}
+
+func TestPresetLastUsedWrittenOnlyAfterATriggerStarts(t *testing.T) {
+	f := newFixture(t)
+	paramJob(f)
+	h := presetsHarness(t, f, twoPresets)
+	h.key("t")
+	h.key("1") // dev
+	h.expect("Ready to trigger 1 job(s)")
+	h.key("n", "esc") // back out: form, then the step
+	h.key("esc")
+	if got := readFile(t, h.path("presets.toml")); strings.Count(got, "last_used") != 1 {
+		t.Fatalf("last_used written without a trigger:\n%s", got)
+	}
+	h.key("t")
+	h.key("1")
+	h.key("y")
+	h.expectTitle("Run Monitor: Ops")
+	got := readFile(t, h.path("presets.toml"))
+	if strings.Count(got, "last_used") != 2 {
+		t.Fatalf("last_used not written for dev:\n%s", got)
+	}
+	// The next trigger starts on dev, the preset just used.
+	h.key("esc")
+	h.key("t")
+	h.expect("› 1 dev")
+}
+
+func TestPresetRenameFromTheStep(t *testing.T) {
+	f := newFixture(t)
+	paramJob(f)
+	h := presetsHarness(t, f, twoPresets)
+	h.key("t")
+	h.expect("› 2 prod")
+	h.key("r")
+	h.expect("Rename preset: prod")
+	h.key("backspace", "backspace", "backspace", "backspace")
+	h.typeText("dev")
+	h.key("enter")
+	h.expect(`"dev" already exists for team/api/deploy`)
+	h.key("r")
+	h.key("backspace", "backspace", "backspace", "backspace")
+	h.typeText("live")
+	h.key("enter")
+	h.expect("Renamed prod to live for team/api/deploy", "1 dev", "2 live")
+	got := readFile(t, h.path("presets.toml"))
+	if !strings.Contains(got, `name = 'live'`) && !strings.Contains(got, `name = "live"`) {
+		t.Fatalf("not renamed:\n%s", got)
+	}
+	if !strings.Contains(got, "last_used") {
+		t.Fatalf("rename lost last_used:\n%s", got)
+	}
+}
+
+func TestPresetSavePromptPrefilledAndWarnsOnReplace(t *testing.T) {
+	f := newFixture(t)
+	paramJob(f)
+	h := presetsHarness(t, f, twoPresets)
+	h.key("t")
+	h.key("2") // prod
+	h.key("s")
+	h.expect("Preset name: prod", `replaces "prod" for team/api/deploy`)
+	h.key("backspace")
+	h.expectNot("replaces")
+	h.typeText("x")
+	h.key("enter")
+	h.expect("Saved preset prox for team/api/deploy")
+	h.key("s")
+	h.expect("Preset name: prox", `replaces "prox"`)
+	h.key("esc")
+	// Applying no preset starts the prompt empty.
+	h.key("n", "esc")
+	h.key("0")
+	fillDeployForm(h)
+	h.expect("Ready to trigger 1 job(s)")
+	h.key("s")
+	h.expect("Preset name:")
+	h.expectNot("replaces")
+}
+
+func TestPresetOpenerStartsTheSummaryAndRunsInTheSelectionMonitor(t *testing.T) {
+	f := newFixture(t)
+	paramJob(f)
+	h := presetsHarness(t, f, twoPresets)
+	h.expectTitle("Collections")
+	h.send(core.Push{Screen: presetOpener(h.sess)("team/api/deploy", "PROD")})
+	h.expect("Ready to trigger 1 job(s)", "  ENV = prod", "  REGION = us")
+	h.expectNot("No preset")
+	// Esc: summary -> form -> back to the screen below.
+	h.key("esc")
+	h.expectNot("Ready to trigger")
+	h.expect("prod")
+	h.key("esc")
+	h.expectTitle("Collections")
+
+	h.send(core.Push{Screen: presetOpener(h.sess)("team/api/deploy", "prod")})
+	h.expect("Ready to trigger 1 job(s)")
+	h.key("y")
+	h.expectTitle("Run Monitor: Selection")
+	tr := triggerFor(t, f, "team/api/deploy")
+	if tr.Params.Get("ENV") != "prod" || tr.Params.Get("REGION") != "us" {
+		t.Fatalf("trigger %+v", tr)
+	}
+	if got := readFile(t, h.path("presets.toml")); strings.Contains(got, "2026-11-01") || strings.Count(got, "last_used") != 1 {
+		t.Fatalf("last_used not written for prod:\n%s", got)
 	}
 }
