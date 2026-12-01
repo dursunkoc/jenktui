@@ -157,7 +157,7 @@ func TestFirstRunSetupLoginMenu(t *testing.T) {
 	h.expectNot(testToken)
 	h.expect("Signed in as Me Myself")
 
-	// the menu has exactly four entries.
+	// the menu has exactly five entries.
 	var entries []string
 	for _, l := range strings.Split(h.screenText(), "\n") {
 		if i := strings.Index(l, "│"); i >= 0 {
@@ -166,7 +166,7 @@ func TestFirstRunSetupLoginMenu(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{"> Collections", "Job Catalog", "Overview", "Quit"}; !reflect.DeepEqual(entries, want) {
+	if want := []string{"> Collections", "Job Catalog", "Overview", "Presets", "Quit"}; !reflect.DeepEqual(entries, want) {
 		t.Fatalf("menu entries = %q, want %q\n%s", entries, want, h.screenText())
 	}
 
@@ -206,7 +206,7 @@ func TestMenuQuit(t *testing.T) {
 		keys []string
 	}{
 		{"q", []string{"q"}},
-		{"entry", []string{"down", "down", "down", "enter"}},
+		{"entry", []string{"down", "down", "down", "down", "enter"}},
 		{"ctrl+c", []string{"ctrl+c"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

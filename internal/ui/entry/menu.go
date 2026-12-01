@@ -10,7 +10,7 @@ import (
 	"github.com/dursunkoc/jenktui/internal/ui/core"
 )
 
-// Menu is the main menu: Collections, Job Catalog, Overview, Quit.
+// Menu is the main menu: Collections, Job Catalog, Overview, Presets, Quit.
 type Menu struct {
 	sess          *core.Session
 	deps          Deps
@@ -25,7 +25,7 @@ type Menu struct {
 // noticeWidth keeps a long error inside the menu box.
 const noticeWidth = 40
 
-var menuItems = []string{"Collections", "Job Catalog", "Overview", "Quit"}
+var menuItems = []string{"Collections", "Job Catalog", "Overview", "Presets", "Quit"}
 
 // NewMenu returns the main menu; user is shown as "signed in as".
 func NewMenu(sess *core.Session, deps Deps, user string) *Menu {
@@ -79,6 +79,8 @@ func (m *Menu) activate() tea.Cmd {
 		return core.Cmd(core.Push{Screen: build(m.deps.Catalog, m.sess, "Job Catalog")})
 	case 2:
 		return core.Cmd(core.Push{Screen: build(m.deps.Overview, m.sess, "Overview")})
+	case 3:
+		return core.Cmd(core.Push{Screen: build(m.deps.Presets, m.sess, "Presets")})
 	}
 	return core.Cmd(core.Quit{})
 }

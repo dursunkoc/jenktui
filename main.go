@@ -21,6 +21,7 @@ import (
 	"github.com/dursunkoc/jenktui/internal/ui/monitor"
 	"github.com/dursunkoc/jenktui/internal/ui/overview"
 	"github.com/dursunkoc/jenktui/internal/ui/palette"
+	"github.com/dursunkoc/jenktui/internal/ui/presets"
 	"github.com/dursunkoc/jenktui/internal/ui/trigger"
 	"github.com/dursunkoc/jenktui/internal/ui/widgets"
 	"github.com/dursunkoc/jenktui/internal/version"
@@ -313,6 +314,35 @@ func newDeps(dir string) entry.Deps {
 			})
 		},
 		Catalog: func(s *core.Session) core.Screen { return newCatalog(s) },
+		Presets: func(s *core.Session) core.Screen {
+			return presets.New(presets.Deps{
+				Store: config.PresetFile{Path: presetsPath},
+				Jobs: func() ([]presets.Job, error) {
+					cl := client(s)
+					if cl == nil {
+						return nil, nil
+					}
+					ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+					defer cancel()
+					cat, err := cl.ListCatalog(ctx, s.Config.ParentJob)
+					out := make([]presets.Job, len(cat.Jobs))
+					for i, j := range cat.Jobs {
+						out[i] = presets.Job{Key: j.FullName, Name: catalog.JobName(j, s.Config.ParentJob).String()}
+					}
+					return out, err
+				},
+				Params: func(job string) ([]jenkins.ParamDef, error) {
+					cl := client(s)
+					if cl == nil {
+						return nil, nil
+					}
+					ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+					defer cancel()
+					return cl.JobParameters(ctx, job)
+				},
+				Open: openPreset(s),
+			})
+		},
 		Palette: func(s *core.Session) core.Screen {
 			return palette.New(palette.Deps{
 				Parent: s.Config.ParentJob,
