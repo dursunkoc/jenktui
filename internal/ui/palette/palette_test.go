@@ -25,6 +25,7 @@ type fixture struct {
 	s       core.Screen
 	opened  []string
 	jobsFor []string
+	presets []string // "job|preset" opened
 }
 
 func newFixture(t *testing.T, load func() (Data, error)) *fixture {
@@ -44,6 +45,11 @@ func newFixture(t *testing.T, load func() (Data, error)) *fixture {
 			return func() tea.Msg { return Opened{Screen: func() core.Screen { return &stub{"monitor " + name} }} }
 		},
 		OpenJob: func(j string) core.Screen { f.jobsFor = append(f.jobsFor, j); return &stub{"catalog " + j} },
+		Presets: func() (map[string][]string, error) { return data.Presets, nil },
+		OpenPreset: func(job, preset string) core.Screen {
+			f.presets = append(f.presets, job+"|"+preset)
+			return &stub{"trigger " + job + " " + preset}
+		},
 	})
 	f.s.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
 	return f
@@ -88,6 +94,7 @@ type Data struct {
 	Collections []string
 	Jobs        []jenkins.Job
 	Warn        string
+	Presets     map[string][]string
 }
 
 func sample() (Data, error) {
@@ -191,5 +198,76 @@ func TestNoCheckboxesAndSpaceDoesNotSelect(t *testing.T) {
 	f.press(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}})
 	if strings.Contains(f.view(), "[x]") {
 		t.Fatalf("space selected a row:\n%s", f.view())
+	}
+}
+
+func withPresets() (Data, error) {
+	d, _ := sample()
+	d.Presets = map[string][]string{
+		"team/web/test":  {"smoke", "full"},
+		"team/api/build": {"PROD"},
+		"team/gone/job":  {"orphan"},
+	}
+	return d, nil
+}
+
+func TestPresetRowsComeAfterCollectionsBeforeJobsAndHideMissingJobs(t *testing.T) {
+	f := newFixture(t, withPresets)
+	f.run(f.s.Init())
+	v := f.view()
+	order := []string{"◆ Calm", "api › build ▸ PROD", "web › test ▸ full", "web › test ▸ smoke"}
+	last := -1
+	for _, sub := range order {
+		i := strings.Index(v, sub)
+		if i <= last {
+			t.Fatalf("%q out of order or missing:\n%s", sub, v)
+		}
+		last = i
+	}
+	if j := strings.Index(v, "api › build\n"); j >= 0 && j < last {
+		t.Fatalf("a job row before the presets:\n%s", v)
+	}
+	if strings.Contains(v, "orphan") {
+		t.Fatalf("preset of a job outside the catalog shown:\n%s", v)
+	}
+	if strings.Contains(v, "[ ]") {
+		t.Fatalf("selection column:\n%s", v)
+	}
+}
+
+func TestFilterMatchesJobAndPreset(t *testing.T) {
+	f := newFixture(t, withPresets)
+	f.run(f.s.Init())
+	f.typ("smoke")
+	if v := f.view(); !strings.Contains(v, "web › test ▸ smoke") || strings.Contains(v, "▸ full") || strings.Contains(v, "◆") {
+		t.Fatalf("view:\n%s", v)
+	}
+}
+
+func TestEnterOnAPresetReplacesWithItsTrigger(t *testing.T) {
+	f := newFixture(t, withPresets)
+	f.run(f.s.Init())
+	f.typ("prod")
+	nav := f.press(tea.KeyMsg{Type: tea.KeyEnter})
+	if len(f.presets) != 1 || f.presets[0] != "team/api/build|PROD" || len(f.jobsFor) != 0 {
+		t.Fatalf("presets=%v jobs=%v", f.presets, f.jobsFor)
+	}
+	if r, ok := nav[0].(core.Replace); !ok || r.Screen.Title() != "trigger team/api/build PROD" {
+		t.Fatalf("nav = %#v", nav)
+	}
+}
+
+func TestPresetsErrorIsAWarning(t *testing.T) {
+	d, _ := sample()
+	s := New(Deps{
+		Collections: func() ([]string, error) { return nil, nil },
+		Jobs:        func() ([]jenkins.Job, error) { return d.Jobs, nil },
+		Presets:     func() (map[string][]string, error) { return nil, errors.New("bad presets") },
+	})
+	f := &fixture{s: s}
+	f.s.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	f.run(s.Init())
+	if v := f.view(); !strings.Contains(v, "presets unavailable: bad presets") || !strings.Contains(v, "web › test") {
+		t.Fatalf("view:\n%s", v)
 	}
 }

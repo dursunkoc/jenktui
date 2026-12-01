@@ -1,9 +1,12 @@
 // Package palette is the jump screen `ctrl+p` opens from anywhere: Collections
 // and catalog jobs in one filterable list. Enter on a Collection opens its Run
-// Monitor, on a job opens the Job Catalog filtered to it.
+// Monitor, on a `<job> ▸ <preset>` row opens the Trigger with that preset, on a
+// job opens the Job Catalog filtered to it.
 package palette
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
@@ -36,6 +39,12 @@ type Deps struct {
 	OpenCollection func(name string) tea.Cmd
 	// OpenJob builds the screen for a job (the catalog filtered to it).
 	OpenJob func(fullName string) core.Screen
+	// Presets reads the saved Parameter Presets, job full name -> preset
+	// names, in its own command each time the palette opens. nil: none.
+	// Presets of a job outside the loaded catalog are hidden.
+	Presets func() (map[string][]string, error)
+	// OpenPreset builds the Trigger for a job with a preset chosen.
+	OpenPreset core.PresetOpener
 }
 
 type (
@@ -47,9 +56,17 @@ type (
 		jobs []jenkins.Job
 		err  error
 	}
+	presetsMsg struct {
+		byJob map[string][]string
+		err   error
+	}
 )
 
-const collectionMark = "◆ "
+const (
+	collectionMark = "◆ "
+	presetMark     = "▸ "
+	presetSep      = " ▸ "
+)
 
 type screen struct {
 	deps    Deps
@@ -57,6 +74,8 @@ type screen struct {
 	list    *widgets.List
 	colls   []string
 	jobs    []jenkins.Job
+	presets map[string][]string
+	presErr error
 	collsOK bool  // the Collections arrived
 	jobsOK  bool  // the catalog answered (with jobs or an error)
 	err     error // the Collections could not be read
@@ -77,8 +96,8 @@ func (s *screen) IsPalette() {}
 func (s *screen) Title() string { return "Jump to" }
 
 func (s *screen) Init() tea.Cmd {
-	colls, jobs := s.deps.Collections, s.deps.Jobs
-	return tea.Batch(s.list.StartFiltering(),
+	colls, jobs, pres := s.deps.Collections, s.deps.Jobs, s.deps.Presets
+	cmds := []tea.Cmd{s.list.StartFiltering(),
 		func() tea.Msg {
 			n, err := colls()
 			return collectionsMsg{names: n, err: err}
@@ -86,7 +105,14 @@ func (s *screen) Init() tea.Cmd {
 		func() tea.Msg {
 			j, err := jobs()
 			return jobsMsg{jobs: j, err: err}
+		}}
+	if pres != nil {
+		cmds = append(cmds, func() tea.Msg {
+			p, err := pres()
+			return presetsMsg{byJob: p, err: err}
 		})
+	}
+	return tea.Batch(cmds...)
 }
 
 var keyGo = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "jump"))
@@ -110,6 +136,9 @@ func (s *screen) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 			s.warn = "jobs unavailable: " + m.err.Error()
 		}
 		s.refill()
+	case presetsMsg:
+		s.presets, s.presErr = m.byJob, m.err
+		s.refill()
 	case Opened:
 		wait := s.opening
 		s.opening, s.notice = false, m.Notice
@@ -127,6 +156,19 @@ func (s *screen) refill() {
 	var out []widgets.Item
 	for _, c := range s.colls {
 		out = append(out, widgets.Item{Key: collectionMark + c, Label: collectionMark + strings.ReplaceAll(c, "/", " › ")})
+	}
+	for _, j := range s.jobs { // presets of the catalog's jobs, in catalog order
+		names := slices.SortedFunc(slices.Values(s.presets[j.FullName]), func(a, b string) int {
+			return cmp.Compare(strings.ToLower(a), strings.ToLower(b))
+		})
+		jn := catalog.JobName(j, s.deps.Parent)
+		label := jn.Name
+		if jn.Branch != "" {
+			label += " / " + jn.Branch
+		}
+		for _, p := range names {
+			out = append(out, widgets.Item{Key: presetMark + j.FullName + presetSep + p, Label: label + presetSep + p})
+		}
 	}
 	for _, j := range s.jobs {
 		r := catalog.Row(j, s.deps.Parent, core.StatusUnknown)
@@ -160,6 +202,13 @@ func (s *screen) jump() tea.Cmd {
 		s.opening, s.notice = true, "opening "+name+"…"
 		return s.deps.OpenCollection(name)
 	}
+	if rest, isPreset := strings.CutPrefix(it.Key, presetMark); isPreset {
+		job, preset, _ := strings.Cut(rest, presetSep)
+		if s.deps.OpenPreset == nil {
+			return nil
+		}
+		return core.Cmd(core.Replace{Screen: s.deps.OpenPreset(job, preset)})
+	}
 	if s.deps.OpenJob == nil {
 		return nil
 	}
@@ -176,6 +225,9 @@ func (s *screen) View() string {
 	out := s.list.View()
 	if !s.jobsOK {
 		out += "\n" + s.th.MutedTxt.Render("loading jobs…")
+	}
+	if s.presErr != nil {
+		out += "\n" + s.th.WarnTxt.Render(ansi.Truncate("presets unavailable: "+s.presErr.Error(), s.w, "…"))
 	}
 	if s.warn != "" {
 		out += "\n" + s.th.WarnTxt.Render(ansi.Truncate(s.warn, s.w, "…"))
