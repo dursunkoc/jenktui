@@ -5,3 +5,7 @@ package core
 // Selection Run Monitor). Screens take it as a constructor dependency, so none
 // imports the Trigger.
 type PresetOpener func(job, preset string) Screen
+
+// PresetGroupOpener is PresetOpener for several jobs at once: the Trigger's
+// several-jobs flow with the named preset applied to each job that has it.
+type PresetGroupOpener func(jobs []string, preset string) Screen

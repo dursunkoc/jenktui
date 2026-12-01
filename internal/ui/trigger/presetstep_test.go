@@ -410,3 +410,27 @@ func TestStartFromMissingPresetFallsBackToTheForm(t *testing.T) {
 	h.wantNoView("Ready to trigger")
 	h.wantNoView("No preset")
 }
+
+func TestStartFromPresetWithSeveralJobsOpensTheSummaryAndMarksUsed(t *testing.T) {
+	st := threeStore()
+	d := threeJobs(st)
+	d.Preset = "deploy" // letter case ignored; each job has it in its own spelling
+	h := startWith(t, d, "team/a", "team/b", "team/c")
+	h.wantView("Ready to trigger 3 job")
+	h.wantNoView("No preset")
+	if !reflect.DeepEqual(h.final(), threeWant) {
+		t.Fatalf("final %v", h.final())
+	}
+	h.keys("y")
+	if len(st.marks) != 1 || len(st.marks[0].jobs) != 3 {
+		t.Fatalf("marks %+v", st.marks)
+	}
+}
+
+func TestStartFromPresetWithSeveralJobsFallsBackWhenNoJobHasIt(t *testing.T) {
+	d := threeJobs(threeStore())
+	d.Preset = "gone"
+	h := startWith(t, d, "team/a", "team/b", "team/c")
+	h.wantView(`preset "gone" no longer exists`)
+	h.wantNoView("Ready to trigger")
+}

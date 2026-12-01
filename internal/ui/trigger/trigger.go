@@ -49,11 +49,12 @@ type Deps struct {
 	// Presets stores named parameter values. nil turns the feature off: no
 	// preset step and no save key.
 	Presets PresetStore
-	// Preset, with one job, starts the flow with that job's preset already
-	// chosen (letter case ignored): the preset step is skipped and the summary
-	// opens with its values. Esc on the summary goes to the form, and Esc on
-	// the form leaves the screen. A preset the job no longer has is noted and
-	// the flow starts from the defaults. Ignored with Prefill or several jobs.
+	// Preset starts the flow with the preset of that name already chosen
+	// (letter case ignored): the preset step is skipped and the summary opens
+	// with its values, applied to every job that has it (the others keep
+	// their defaults). Esc on the summary goes back through the forms, and
+	// Esc on the first form leaves the screen. A preset none of the jobs has
+	// is noted and the flow starts from the defaults. Ignored with Prefill.
 	Preset string
 	// Next builds the screen shown after triggering (Replace). When nil a
 	// simple result list is shown.
@@ -353,7 +354,7 @@ func (s *screen) loaded(m loadedMsg) (core.Screen, tea.Cmd) {
 			}
 		}
 	}
-	if s.deps.Preset != "" && s.deps.Prefill == nil && len(s.jobs) == 1 {
+	if s.deps.Preset != "" && s.deps.Prefill == nil {
 		for _, r := range s.presetRows() {
 			if strings.EqualFold(r.name, s.deps.Preset) {
 				return s, s.apply(r)
