@@ -1,0 +1,21 @@
+internal/config/presets.go
+  s_6dbbbc5ea0a41b::t_d1bfe8ef56369f 83,85
+  s_6dbbbc5ea0a41b::t_7cc0ad4fa7524d 91
+  s_6dbbbc5ea0a41b::t_ebebc30a07b9f6 78-82,87-90,94,108,160,207,217,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "ac74141da7301f142bb2088caa29eff7d2f2653a",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
