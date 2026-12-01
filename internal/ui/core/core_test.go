@@ -463,3 +463,26 @@ func TestRelNameDecodesBranchSegments(t *testing.T) {
 		}
 	}
 }
+
+// The footer rule carries the version near its right end, on every screen,
+// and drops it when the terminal is too narrow.
+func TestRouterVersionOnRule(t *testing.T) {
+	r := NewRouter(&Session{}, &fake{name: "a"})
+	r.Version = "v0.3.0"
+	ruleRow := func() string {
+		lines := strings.Split(ansi.Strip(r.View()), "\n")
+		return lines[len(lines)-2]
+	}
+	r.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	if got := ruleRow(); !strings.HasSuffix(got, "─ v0.3.0 ─") || lipgloss.Width(got) != 80 {
+		t.Fatalf("rule = %q (width %d)", got, lipgloss.Width(got))
+	}
+	r.Update(Push{Screen: &fake{name: "b"}})
+	if got := ruleRow(); !strings.Contains(got, "v0.3.0") {
+		t.Fatalf("pushed screen lost the version: %q", got)
+	}
+	r.Version = ""
+	if got := ruleRow(); got != strings.Repeat("─", 80) {
+		t.Fatalf("no version: rule = %q", got)
+	}
+}

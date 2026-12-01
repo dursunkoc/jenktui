@@ -14,7 +14,7 @@ type Screen interface {
 }
 ```
 
-The Router draws the title bar (row 1) and a footer: a full-width rule and, under it, the help bar (last row). `View` renders only the body area, which is 3 rows shorter than the terminal.
+The Router draws the title bar (row 1) and a footer: a full-width rule and, under it, the help bar (last row). The rule ends with the running version (`Router.Version`, set in `main.go` from `version.Short()`: `v0.3.0`, or `dev` for a non-release build), as `──── v0.3.0 ─`, on every screen; it is left out when it would take more than a third of the width. `View` renders only the body area, which is 3 rows shorter than the terminal.
 
 ```go
 type Subtitler interface { Subtitle() string } // optional

@@ -61,7 +61,9 @@ func main() {
 	}
 	sess := &core.Session{StartCollection: strings.TrimSpace(flag.Arg(0))}
 	core.ApplyColorEnv()
-	p := tea.NewProgram(core.NewRouter(sess, entry.NewSplash(sess, newDeps(dir))), tea.WithAltScreen(), tea.WithReportFocus())
+	router := core.NewRouter(sess, entry.NewSplash(sess, newDeps(dir)))
+	router.Version = version.Short()
+	p := tea.NewProgram(router, tea.WithAltScreen(), tea.WithReportFocus())
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

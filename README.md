@@ -91,7 +91,7 @@ Get the archive for your system from the [Releases](https://github.com/dursunkoc
 go install github.com/dursunkoc/jenktui@latest
 ```
 
-or build from a checkout with `go build -o jenktui .`. `jenktui --version` prints the version.
+or build from a checkout with `go build -o jenktui .`. `jenktui --version` prints the version; while the app runs it is shown at the right end of the line above the key bar.
 
 ## Quick start
 

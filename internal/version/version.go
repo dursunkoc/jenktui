@@ -19,18 +19,44 @@ var (
 	Date    = ""
 )
 
-// String returns a one-line description such as
-// "jenktui v0.1.0 (commit abc1234, built 2026-11-16)".
 // pseudoVersion matches the auto-generated versions Go gives untagged commits,
 // such as v0.0.0-20261110201212-861463fa4ca9 (optionally with +dirty).
 var pseudoVersion = regexp.MustCompile(`-\d{14}-[0-9a-f]{12}(\+dirty)?$`)
 
+// String returns a one-line description such as
+// "jenktui v0.1.0 (commit abc1234, built 2026-11-16)".
 func String() string {
 	info, _ := debug.ReadBuildInfo()
 	return format(Version, Commit, Date, info)
 }
 
+// Short returns the version alone, such as "v0.1.0", or "dev" for a build
+// that is not a release. The UI shows it on every screen.
+func Short() string {
+	info, _ := debug.ReadBuildInfo()
+	v, _, _ := resolve(Version, Commit, Date, info)
+	return v
+}
+
 func format(version, commit, date string, info *debug.BuildInfo) string {
+	version, commit, date = resolve(version, commit, date, info)
+	out := "jenktui " + version
+	var details []string
+	if commit != "" {
+		details = append(details, "commit "+short(commit))
+	}
+	if date != "" {
+		details = append(details, "built "+day(date))
+	}
+	if len(details) > 0 {
+		out += fmt.Sprintf(" (%s)", strings.Join(details, ", "))
+	}
+	return out
+}
+
+// resolve fills in what the linker flags left empty from Go's build info,
+// and spells a release version with a leading "v".
+func resolve(version, commit, date string, info *debug.BuildInfo) (string, string, string) {
 	if version == "" || version == "dev" {
 		// Not a release build: use the module version from `go install`, or
 		// the VCS details Go records when built inside a git checkout.
@@ -56,18 +82,7 @@ func format(version, commit, date string, info *debug.BuildInfo) string {
 	if version != "dev" && !strings.HasPrefix(version, "v") {
 		version = "v" + version
 	}
-	out := "jenktui " + version
-	var details []string
-	if commit != "" {
-		details = append(details, "commit "+short(commit))
-	}
-	if date != "" {
-		details = append(details, "built "+day(date))
-	}
-	if len(details) > 0 {
-		out += fmt.Sprintf(" (%s)", strings.Join(details, ", "))
-	}
-	return out
+	return version, commit, date
 }
 
 func short(s string) string {

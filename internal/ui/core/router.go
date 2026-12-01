@@ -20,6 +20,7 @@ type Router struct {
 	Session       *Session
 	Theme         Theme
 	Help          Help
+	Version       string // shown at the right end of the footer rule; "" for none
 	stack         []Screen
 	helpOpen      bool // the help panel of a FullHelper screen is shown
 	width, height int
@@ -212,6 +213,18 @@ func (r *Router) View() string {
 		help = r.Help.View(top.Keys(), groups != nil, r.width)
 	}
 	body := lipgloss.NewStyle().Height(bh).MaxHeight(bh).Render(content)
-	rule := lipgloss.NewStyle().Foreground(r.Theme.Border).Render(strings.Repeat("─", r.width))
-	return strings.Join([]string{header, body, rule, help}, "\n")
+	return strings.Join([]string{header, body, r.rule(), help}, "\n")
+}
+
+// rule renders the full-width line above the help bar, with the Version near
+// its right end ("──── v0.3.0 ─"). The version is dropped when it would take
+// more than a third of the width.
+func (r *Router) rule() string {
+	line := lipgloss.NewStyle().Foreground(r.Theme.Border)
+	label := " " + r.Version + " "
+	if r.Version == "" || 3*(lipgloss.Width(label)+1) > r.width {
+		return line.Render(strings.Repeat("─", r.width))
+	}
+	left := r.width - lipgloss.Width(label) - 1
+	return line.Render(strings.Repeat("─", left)) + r.Theme.MutedTxt.Render(label) + line.Render("─")
 }

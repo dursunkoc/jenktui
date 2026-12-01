@@ -36,3 +36,12 @@ func TestFormat(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveVersionOnly(t *testing.T) {
+	if v, _, _ := resolve("0.3.0", "", "", nil); v != "v0.3.0" {
+		t.Errorf("release: got %q", v)
+	}
+	if v, _, _ := resolve("dev", "", "", &debug.BuildInfo{Main: debug.Module{Version: "(devel)"}}); v != "dev" {
+		t.Errorf("dev build: got %q", v)
+	}
+}
