@@ -1,0 +1,25 @@
+e2e_presets_test.go
+  s_6dbbbc5ea0a41b::t_640f95d1187d39 226-228,233-235,240-241,245-247
+main.go
+  s_6dbbbc5ea0a41b::t_108c3c1d552296 113
+  s_6dbbbc5ea0a41b::t_35dd0509347b43 5,79-112,349-351
+  s_6dbbbc5ea0a41b::t_dd9086a172b17c 348
+presetwiring_test.go
+  s_6dbbbc5ea0a41b::t_2b3362c1d33607 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "07ca07e4bc068691028c8d89e509a1e408b8f246",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
