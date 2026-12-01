@@ -5,12 +5,33 @@
 package presetview
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 )
+
+// Existing is a preset a rename must not collide with: its name and how its
+// job is shown.
+type Existing struct{ Name, Job string }
+
+// RenameRefusal is why renaming a preset from oldName to newName is refused,
+// or "" when it may go ahead. existing lists the presets of the jobs the
+// rename applies to. A name another preset already has (letter case ignored)
+// is refused; a change of letter case alone is not.
+func RenameRefusal(oldName, newName string, existing []Existing) string {
+	if newName == "" {
+		return "preset name is required"
+	}
+	for _, e := range existing {
+		if strings.EqualFold(e.Name, newName) && !strings.EqualFold(e.Name, oldName) {
+			return fmt.Sprintf("%q already exists for %s", newName, e.Job)
+		}
+	}
+	return ""
+}
 
 const (
 	askedLater   = "(asked when triggering)"

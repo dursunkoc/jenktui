@@ -502,18 +502,18 @@ func (s *screen) renameKey(k tea.KeyMsg) tea.Cmd {
 
 // rename renames the preset for its own job only.
 func (s *screen) rename(r row, name string) {
-	switch {
-	case name == "":
-		s.fail("preset name is required")
-		return
-	case name == r.name:
+	var existing []presetview.Existing
+	for _, o := range s.rows {
+		if o.job == r.job {
+			existing = append(existing, presetview.Existing{Name: o.name, Job: r.label})
+		}
+	}
+	if msg := presetview.RenameRefusal(r.name, name, existing); msg != "" {
+		s.fail(msg)
 		return
 	}
-	for _, o := range s.rows {
-		if o.job == r.job && strings.EqualFold(o.name, name) && !strings.EqualFold(o.name, r.name) {
-			s.fail(fmt.Sprintf("%q already exists for %s", name, r.label))
-			return
-		}
+	if name == r.name {
+		return
 	}
 	if err := s.deps.Store.Rename(r.name, name, []string{r.job}); err != nil {
 		s.fail(err.Error())

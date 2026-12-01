@@ -440,20 +440,18 @@ func (s *screen) renameFail(msg string) { s.pmsg, s.pok = msg, false }
 
 // rename renames the preset for the jobs on its row only.
 func (s *screen) rename(row presetRow, name string) {
-	switch {
-	case name == "":
-		s.renameFail("preset name is required")
-		return
-	case name == row.name:
-		return
-	}
+	var existing []presetview.Existing
 	for _, j := range row.jobs {
 		for n := range s.presets[j] {
-			if strings.EqualFold(n, name) && !strings.EqualFold(n, row.name) {
-				s.renameFail(fmt.Sprintf("%q already exists for %s", name, s.name(j)))
-				return
-			}
+			existing = append(existing, presetview.Existing{Name: n, Job: s.name(j)})
 		}
+	}
+	if msg := presetview.RenameRefusal(row.name, name, existing); msg != "" {
+		s.renameFail(msg)
+		return
+	}
+	if name == row.name {
+		return
 	}
 	if err := s.deps.Presets.Rename(row.name, name, row.jobs); err != nil {
 		s.renameFail(err.Error())

@@ -8,6 +8,22 @@ import (
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 )
 
+func TestRenameRefusal(t *testing.T) {
+	ex := []Existing{{Name: "prod", Job: "deploy"}, {Name: "Dev", Job: "build"}}
+	cases := []struct{ old, new, want string }{
+		{"prod", "", "preset name is required"},
+		{"prod", "dev", `"dev" already exists for build`},
+		{"prod", "PROD", ""}, // letter case alone
+		{"prod", "stage", ""},
+		{"prod", "prod", ""},
+	}
+	for _, c := range cases {
+		if got := RenameRefusal(c.old, c.new, ex); got != c.want {
+			t.Errorf("RenameRefusal(%q, %q) = %q, want %q", c.old, c.new, got, c.want)
+		}
+	}
+}
+
 func defs() []jenkins.ParamDef {
 	return []jenkins.ParamDef{
 		{Name: "ENV", Type: "string", Default: "dev"},
