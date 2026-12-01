@@ -1,6 +1,6 @@
 # Spec: Preset usability and the Presets screen
 
-Status: agreed with the owner on 2026-12-01 in a design interview (every decision below was put to the owner and accepted). Follows [spec-presets.md](spec-presets.md), whose behaviour stays unless this spec changes it. Not yet implemented.
+Status: agreed with the owner on 2026-12-01 in a design interview (every decision below was put to the owner and accepted). Follows [spec-presets.md](spec-presets.md), whose behaviour stays unless this spec changes it. Implemented on the branch `feature/presets-usability` (unreleased; it ships as `v0.5.0` when the owner asks), tested against the fake Jenkins, not yet checked on a real one.
 
 ## Problem Statement
 
