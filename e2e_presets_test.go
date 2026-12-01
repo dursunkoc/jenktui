@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/dursunkoc/jenktui/internal/jenkins/jenkinstest"
-	"github.com/dursunkoc/jenktui/internal/ui/core"
 )
 
 func TestPresetSavedAndAppliedOnNextTrigger(t *testing.T) {
@@ -224,22 +223,28 @@ func TestPresetSavePromptPrefilledAndWarnsOnReplace(t *testing.T) {
 	h.expectNot("replaces")
 }
 
-func TestPresetOpenerStartsTheSummaryAndRunsInTheSelectionMonitor(t *testing.T) {
+// Story 31: Esc from the summary goes to the job's form, Esc again returns to
+// the screen the Jump was opened over.
+func TestJumpPresetRowEscWalksBackFormThenTheScreenItWasOpenedOver(t *testing.T) {
 	f := newFixture(t)
 	paramJob(f)
 	h := presetsHarness(t, f, twoPresets)
 	h.expectTitle("Collections")
-	h.send(core.Push{Screen: presetOpener(h.sess)("team/api/deploy", "PROD")})
+	h.key("ctrl+p")
+	h.typeText("deploy ▸ prod")
+	h.key("enter")
 	h.expect("Ready to trigger 1 job(s)", "  ENV = prod", "  REGION = us")
 	h.expectNot("No preset")
-	// Esc: summary -> form -> back to the screen below.
 	h.key("esc")
 	h.expectNot("Ready to trigger")
-	h.expect("prod")
+	h.expect("prod") // the job's form, filled from the preset
+	h.expectNot("Collections")
 	h.key("esc")
 	h.expectTitle("Collections")
 
-	h.send(core.Push{Screen: presetOpener(h.sess)("team/api/deploy", "prod")})
+	h.key("ctrl+p")
+	h.typeText("deploy ▸ prod")
+	h.key("enter")
 	h.expect("Ready to trigger 1 job(s)")
 	h.key("y")
 	h.expectTitle("Run Monitor: Selection")

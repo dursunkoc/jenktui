@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -71,16 +72,45 @@ func main() {
 	}
 }
 
-// newDeps wires the screens together: Menu -> Catalog / Collections -> Trigger -> the Collection's Run Monitor.
 // newSys returns the operating-system integration (browser, clipboard,
 // notifications). Tests replace it so they never start a real process.
-// presetOpener is the wiring of the "open the Trigger for (job, preset)" entry
-// made by the latest newDeps, for the screens that start a trigger from a
-// preset (the Jump, the Presets screen) and for tests.
-var presetOpener func(*core.Session) core.PresetOpener
-
 var newSys = func() sysint.Sys { return sysint.New(os.Stdout) }
 
+// errNotLoggedIn is what the Presets screen's readers return without a
+// client; the screen then lists every preset unflagged with a warning.
+var errNotLoggedIn = errors.New("not logged in")
+
+// presetCatalog reads the catalog for the Presets screen: the jobs, or an
+// error and no jobs.
+func presetCatalog(cl *jenkins.Client, parent string) ([]presets.Job, error) {
+	if cl == nil {
+		return nil, errNotLoggedIn
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cat, err := cl.ListCatalog(ctx, parent)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]presets.Job, len(cat.Jobs))
+	for i, j := range cat.Jobs {
+		out[i] = presets.Job{Key: j.FullName, Name: catalog.JobName(j, parent).String()}
+	}
+	return out, nil
+}
+
+// presetParams reads a job's parameter definitions for the Presets screen's
+// preview.
+func presetParams(cl *jenkins.Client, job string) ([]jenkins.ParamDef, error) {
+	if cl == nil {
+		return nil, errNotLoggedIn
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return cl.JobParameters(ctx, job)
+}
+
+// newDeps wires the screens together: Menu -> Catalog / Collections -> Trigger -> the Collection's Run Monitor.
 func newDeps(dir string) entry.Deps {
 	configPath := filepath.Join(dir, "config.toml")
 
@@ -245,7 +275,6 @@ func newDeps(dir string) entry.Deps {
 			return trigger.New(d, []string{job})
 		}
 	}
-	presetOpener = openPreset
 
 	// resolveCollection finds the Collection (case-insensitive) and reads the
 	// catalog to flag missing members and name Multibranch branches. It blocks,
@@ -316,31 +345,10 @@ func newDeps(dir string) entry.Deps {
 		Catalog: func(s *core.Session) core.Screen { return newCatalog(s) },
 		Presets: func(s *core.Session) core.Screen {
 			return presets.New(presets.Deps{
-				Store: config.PresetFile{Path: presetsPath},
-				Jobs: func() ([]presets.Job, error) {
-					cl := client(s)
-					if cl == nil {
-						return nil, nil
-					}
-					ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-					defer cancel()
-					cat, err := cl.ListCatalog(ctx, s.Config.ParentJob)
-					out := make([]presets.Job, len(cat.Jobs))
-					for i, j := range cat.Jobs {
-						out[i] = presets.Job{Key: j.FullName, Name: catalog.JobName(j, s.Config.ParentJob).String()}
-					}
-					return out, err
-				},
-				Params: func(job string) ([]jenkins.ParamDef, error) {
-					cl := client(s)
-					if cl == nil {
-						return nil, nil
-					}
-					ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-					defer cancel()
-					return cl.JobParameters(ctx, job)
-				},
-				Open: openPreset(s),
+				Store:  config.PresetFile{Path: presetsPath},
+				Jobs:   func() ([]presets.Job, error) { return presetCatalog(client(s), s.Config.ParentJob) },
+				Params: func(job string) ([]jenkins.ParamDef, error) { return presetParams(client(s), job) },
+				Open:   openPreset(s),
 			})
 		},
 		Palette: func(s *core.Session) core.Screen {
