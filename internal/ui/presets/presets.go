@@ -1,11 +1,13 @@
-// Package presets is the Presets screen: every Parameter Preset of every Job,
-// grouped under its Job, with a preview of the highlighted one. It triggers a
-// preset (through an opener it is given), renames and deletes presets, and
-// lists those of Jobs that no longer exist so they can be removed.
+// Package presets is the Presets screen: a tree of preset names, each opening
+// onto the jobs that have a preset of that name, with a preview of the
+// highlighted job's values. It triggers a preset (through openers it is
+// given), edits one job's values, renames and deletes presets, and lists
+// those of jobs that no longer exist so they can be removed.
 package presets
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/presetview"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
+	"github.com/dursunkoc/jenktui/internal/ui/params"
 	"github.com/dursunkoc/jenktui/internal/ui/widgets"
 )
 
@@ -26,6 +29,10 @@ import (
 type Store interface {
 	// ListAll returns job -> preset name -> values for every job.
 	ListAll() (map[string]map[string]map[string]string, error)
+	// Save stores values (job -> values) under name, replacing the preset of
+	// that name (letter case ignored) for each of those jobs and keeping when
+	// it was last used.
+	Save(name string, values map[string]map[string]string) error
 	// Delete removes the preset of that name (letter case ignored) for each job.
 	Delete(name string, jobs []string) error
 	// Rename renames a preset for the given jobs, refusing a name one of them
@@ -45,12 +52,20 @@ type Deps struct {
 	Store Store
 	// Jobs reads the catalog, in catalog order. It runs off the UI goroutine.
 	Jobs func() ([]Job, error)
-	// Params reads a job's parameter definitions (for the preview). It runs
-	// off the UI goroutine, once per job while the screen is open.
+	// Params reads a job's parameter definitions (for the preview and the
+	// edit form). It runs off the UI goroutine, once per job while the screen
+	// is open.
 	Params func(job string) ([]jenkins.ParamDef, error)
-	// Open builds the Trigger screen for a job with a preset chosen. nil
-	// disables Enter.
+	// Open builds the Trigger screen for a job with a preset chosen (t on a
+	// job row). nil disables it.
 	Open core.PresetOpener
+	// OpenAll builds the Trigger screen for several jobs with a preset
+	// applied to each (t on a preset row). nil disables it.
+	OpenAll core.PresetGroupOpener
+	// Expanded is the open set of the tree: lower-cased preset name -> open.
+	// The caller keeps it so the tree comes back as it was left; nil gives
+	// the screen its own.
+	Expanded map[string]bool
 }
 
 type (
@@ -68,16 +83,37 @@ type (
 	}
 )
 
-// row is one preset.
-type row struct {
+// entry is one job's preset.
+type entry struct {
 	job     string
 	label   string // how the job is shown
-	name    string
+	name    string // the preset's name as this job spells it
 	values  map[string]string
 	missing bool // the job is not in the catalog
 }
 
-func (r row) key() string { return r.job + "\x00" + strings.ToLower(r.name) }
+func (e entry) key() string { return e.job + "\x00" + strings.ToLower(e.name) }
+
+// group is a preset name and the jobs that have it.
+type group struct {
+	name    string // the first spelling
+	entries []entry
+}
+
+// trow is one visible line of the tree: a preset or one of its jobs.
+type trow struct {
+	preset bool
+	g      *group
+	e      entry // a job row
+	open   bool  // a preset row
+}
+
+func (r trow) key() string {
+	if r.preset {
+		return "p\x00" + strings.ToLower(r.g.name)
+	}
+	return "j\x00" + r.e.key()
+}
 
 type screen struct {
 	deps Deps
@@ -89,21 +125,30 @@ type screen struct {
 	err     error // presets unreadable
 	catErr  error // catalog unreadable
 	jobs    []Job
-	rows    []row
-	cursor  int // into visible()
+	groups  []*group
+	cursor  int // into rows()
 	off     int // first list line shown
 	checked map[string]bool
+	open    map[string]bool
 
 	filter    textinput.Model
 	filtering bool
 
 	renaming bool
 	renIn    textinput.Model
-	renRow   row
+	renName  string  // the preset's name
+	renJobs  []entry // the jobs the rename applies to
+	renPrst  bool    // a preset row is being renamed
 
-	confirm []row // rows a pending delete would remove
+	confirm []entry // what a pending delete would remove
+	ask     string
 	flash   string
 	flashOK bool
+
+	editing  bool
+	form     *params.Form
+	editRow  entry
+	editWant string // a job whose parameters are being read for e
 
 	defs     map[string][]jenkins.ParamDef
 	defsErr  map[string]string
@@ -123,8 +168,12 @@ func New(deps Deps) core.Screen {
 	fi.Cursor.SetMode(cursor.CursorStatic)
 	fi.CharLimit = 0
 	fi.KeyMap.Paste.SetEnabled(false)
+	open := deps.Expanded
+	if open == nil {
+		open = map[string]bool{}
+	}
 	return &screen{
-		deps: deps, th: th, filter: fi, w: 80, h: 20,
+		deps: deps, th: th, filter: fi, w: 80, h: 20, open: open,
 		checked: map[string]bool{},
 		defs:    map[string][]jenkins.ParamDef{}, defsErr: map[string]string{}, defsBusy: map[string]bool{},
 	}
@@ -139,7 +188,7 @@ func (s *screen) Subtitle() string {
 	if !s.loaded || s.err != nil {
 		return ""
 	}
-	out := fmt.Sprintf("%d presets", len(s.rows))
+	out := fmt.Sprintf("%d presets", len(s.groups))
 	if n := len(s.selected()); n > 0 {
 		out += fmt.Sprintf(" · %d selected", n)
 		if hidden := len(s.checked) - n; hidden > 0 {
@@ -147,42 +196,51 @@ func (s *screen) Subtitle() string {
 		}
 	}
 	if s.filter.Value() != "" {
-		out += fmt.Sprintf(" · %d shown", len(s.visible()))
+		out += fmt.Sprintf(" · %d shown", len(s.rows()))
 	}
 	return out
 }
 
 var (
-	keyOpen   = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "trigger"))
-	keyDelete = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete"))
-	keyRename = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename"))
-	keyYes    = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes"))
-	keyNo     = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "no"))
-	keyClear  = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "clear selection"))
-	keyEnter  = key.NewBinding(key.WithKeys("enter", "down"), key.WithHelp("enter/↓", "go to list"))
-	keyEsc    = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter"))
+	keyTrigger  = key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "trigger"))
+	keyEdit     = key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit values"))
+	keyDelete   = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "remove / delete"))
+	keyRename   = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename"))
+	keyToggle   = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "open/close"))
+	keyExpand   = key.NewBinding(key.WithKeys("right", "l"), key.WithHelp("→/l", "open"))
+	keyCollapse = key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "close"))
+	keyYes      = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes"))
+	keyNo       = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "no"))
+	keyClear    = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "clear selection"))
+	keyEnter    = key.NewBinding(key.WithKeys("enter", "down"), key.WithHelp("enter/↓", "go to list"))
+	keyEsc      = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter"))
+	keySave     = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "next / save on the last"))
+	keyCancel   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel"))
+	keyOK       = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "rename"))
 )
 
 func (s *screen) Keys() []key.Binding {
 	switch {
+	case s.editing:
+		return []key.Binding{keySave, keyCancel}
 	case s.renaming:
-		return []key.Binding{keyOpen, core.KeyBack}
+		return []key.Binding{keyOK, core.KeyBack}
 	case len(s.confirm) > 0:
 		return []key.Binding{keyYes, keyNo}
 	case s.filtering:
 		return []key.Binding{keyEnter, keyEsc}
 	}
-	return []key.Binding{core.KeyUp, core.KeyDown, keyOpen, widgets.KeySelect, keyDelete, keyRename, core.KeyFilter, core.KeyBack}
+	return []key.Binding{core.KeyUp, core.KeyDown, keyTrigger, keyEdit, keyRename, keyDelete, widgets.KeySelect, core.KeyFilter, core.KeyBack}
 }
 
 // FullHelp lists every key. While a text field has focus ? is typed text.
 func (s *screen) FullHelp() []core.HelpGroup {
-	if s.renaming || s.filtering {
+	if s.editing || s.renaming || s.filtering {
 		return nil
 	}
 	return []core.HelpGroup{
-		{Title: "Move", Keys: []key.Binding{core.KeyUp, core.KeyDown, core.KeyFilter}},
-		{Title: "Preset", Keys: []key.Binding{keyOpen, keyRename, keyDelete}},
+		{Title: "Move", Keys: []key.Binding{core.KeyUp, core.KeyDown, keyExpand, keyCollapse, keyToggle, core.KeyFilter}},
+		{Title: "Preset", Keys: []key.Binding{keyTrigger, keyEdit, keyRename, keyDelete}},
 		{Title: "Select", Keys: []key.Binding{widgets.KeySelect, keyClear}},
 		{Title: "Screen", Keys: []key.Binding{core.KeyBack, core.KeyQuit}},
 	}
@@ -217,6 +275,9 @@ func (s *screen) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 	switch m := msg.(type) {
 	case tea.WindowSizeMsg:
 		s.w, s.h = m.Width, m.Height
+		if s.form != nil {
+			s.form.SetSize(s.w, max(s.h-4, 6))
+		}
 	case loadMsg:
 		if m.gen != s.gen {
 			return s, nil
@@ -238,34 +299,51 @@ func (s *screen) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 		} else {
 			s.defs[m.job] = m.defs
 		}
+		if s.editWant == m.job {
+			s.editWant = ""
+			if r, ok := s.cursorRow(); ok && !r.preset && r.e.job == m.job {
+				return s, s.startEdit(r.e)
+			}
+		}
 	case tea.KeyMsg:
 		return s.key(m)
+	default:
+		if s.editing {
+			return s, s.form.Update(msg)
+		}
 	}
 	return s, nil
 }
 
-// setRows rebuilds the rows: jobs in catalog order, then the jobs the catalog
-// no longer has; presets by name. The cursor stays on keep when it is still
-// listed.
+// setRows rebuilds the tree: presets by name, each with its jobs in catalog
+// order then the jobs the catalog no longer has. The cursor stays on keep (or
+// the row it is on) when still listed, else keeps its place in the list.
 func (s *screen) setRows(data map[string]map[string]map[string]string, keep string) {
 	if keep == "" {
 		if r, ok := s.cursorRow(); ok {
 			keep = r.key()
 		}
 	}
-	var rows []row
-	seen := map[string]bool{}
+	by := map[string]*group{}
+	var order []string
 	add := func(job, label string, missing bool) {
-		ps := data[job]
-		names := make([]string, 0, len(ps))
-		for n := range ps {
+		names := make([]string, 0, len(data[job]))
+		for n := range data[job] {
 			names = append(names, n)
 		}
-		sort.Slice(names, func(i, j int) bool { return strings.ToLower(names[i]) < strings.ToLower(names[j]) })
+		sort.Strings(names)
 		for _, n := range names {
-			rows = append(rows, row{job: job, label: label, name: n, values: ps[n], missing: missing})
+			k := strings.ToLower(n)
+			g := by[k]
+			if g == nil {
+				g = &group{name: n}
+				by[k] = g
+				order = append(order, k)
+			}
+			g.entries = append(g.entries, entry{job: job, label: label, name: n, values: data[job][n], missing: missing})
 		}
 	}
+	seen := map[string]bool{}
 	for _, j := range s.jobs {
 		if !seen[j.Key] {
 			seen[j.Key] = true
@@ -282,73 +360,113 @@ func (s *screen) setRows(data map[string]map[string]map[string]string, keep stri
 	for _, j := range gone {
 		add(j, j, s.catErr == nil)
 	}
-	s.rows = rows
+	sort.Strings(order)
+	s.groups = nil
 	valid := map[string]bool{}
-	for _, r := range rows {
-		if s.checked[r.key()] {
-			valid[r.key()] = true
+	for _, k := range order {
+		g := by[k]
+		s.groups = append(s.groups, g)
+		for _, e := range g.entries {
+			if s.checked[e.key()] {
+				valid[e.key()] = true
+			}
 		}
 	}
 	s.checked = valid
-	s.cursor = 0
-	for i, r := range s.visible() {
+	for i, r := range s.rows() {
 		if keep != "" && r.key() == keep {
 			s.cursor = i
+			break
 		}
 	}
 	s.clamp()
 }
 
-// visible is the rows matching the filter.
-func (s *screen) visible() []row {
+// match says whether the filter lets e through.
+func match(e entry, name string, re *regexp.Regexp) bool {
+	return re == nil || re.MatchString(e.label) || re.MatchString(e.job) || re.MatchString(e.name) ||
+		re.MatchString(name) || re.MatchString(e.label+" "+e.name)
+}
+
+// matching is g's jobs the filter lets through.
+func (s *screen) matching(g *group) []entry {
 	re := widgets.Glob(strings.TrimSpace(s.filter.Value()))
 	if re == nil {
-		return s.rows
+		return g.entries
 	}
-	var out []row
-	for _, r := range s.rows {
-		if re.MatchString(r.label) || re.MatchString(r.job) || re.MatchString(r.name) || re.MatchString(r.label+" "+r.name) {
-			out = append(out, r)
+	var out []entry
+	for _, e := range g.entries {
+		if match(e, g.name, re) {
+			out = append(out, e)
 		}
 	}
 	return out
 }
 
-func (s *screen) cursorRow() (row, bool) {
-	v := s.visible()
+// rows is the visible lines: presets, and under an open one its jobs. While
+// the filter is on, only matching jobs and the presets leading to them are
+// listed, all shown open.
+func (s *screen) rows() []trow {
+	filtering := strings.TrimSpace(s.filter.Value()) != ""
+	var out []trow
+	for _, g := range s.groups {
+		es := g.entries
+		if filtering {
+			if es = s.matching(g); len(es) == 0 {
+				continue
+			}
+		}
+		open := s.open[strings.ToLower(g.name)] || filtering
+		out = append(out, trow{preset: true, g: g, open: open})
+		if open {
+			for _, e := range es {
+				out = append(out, trow{g: g, e: e})
+			}
+		}
+	}
+	return out
+}
+
+func (s *screen) cursorRow() (trow, bool) {
+	v := s.rows()
 	if s.cursor < 0 || s.cursor >= len(v) {
-		return row{}, false
+		return trow{}, false
 	}
 	return v[s.cursor], true
 }
 
 func (s *screen) clamp() {
-	s.cursor = max(min(s.cursor, len(s.visible())-1), 0)
+	s.cursor = max(min(s.cursor, len(s.rows())-1), 0)
 }
 
-// ensureDefs starts reading the parameter definitions of the highlighted
-// preset's job, unless they are cached, being read, failed, or the job is gone.
+// ensureDefs starts reading the parameter definitions of the highlighted job
+// row's job, unless they are cached, being read, failed, or the job is gone.
 func (s *screen) ensureDefs() tea.Cmd {
 	r, ok := s.cursorRow()
-	if !ok || r.missing || s.catErr != nil || s.deps.Params == nil {
+	if !ok || r.preset || r.e.missing || s.catErr != nil || s.deps.Params == nil {
 		return nil
 	}
-	if _, have := s.defs[r.job]; have || s.defsBusy[r.job] {
+	job := r.e.job
+	if _, have := s.defs[job]; have || s.defsBusy[job] {
 		return nil
 	}
-	if _, failed := s.defsErr[r.job]; failed {
+	if _, failed := s.defsErr[job]; failed {
 		return nil
 	}
-	s.defsBusy[r.job] = true
-	job, params := r.job, s.deps.Params
+	s.defsBusy[job] = true
+	params := s.deps.Params
 	return func() tea.Msg {
 		d, err := params(job)
 		return defsMsg{job: job, defs: d, err: err}
 	}
 }
 
+func (s *screen) setOpen(g *group, v bool) { s.open[strings.ToLower(g.name)] = v }
+
 func (s *screen) key(k tea.KeyMsg) (core.Screen, tea.Cmd) {
 	switch {
+	case s.editing:
+		return s, s.editKey(k)
 	case s.renaming:
 		return s, s.renameKey(k)
 	case len(s.confirm) > 0:
@@ -358,7 +476,8 @@ func (s *screen) key(k tea.KeyMsg) (core.Screen, tea.Cmd) {
 		return s, s.filterKey(k)
 	}
 	s.flash = ""
-	v := s.visible()
+	v := s.rows()
+	r, onRow := s.cursorRow()
 	switch {
 	case key.Matches(k, core.KeyBack):
 		if s.filter.Value() != "" {
@@ -376,30 +495,103 @@ func (s *screen) key(k tea.KeyMsg) (core.Screen, tea.Cmd) {
 	case key.Matches(k, core.KeyFilter):
 		s.filtering = true
 		return s, s.filter.Focus()
-	case key.Matches(k, widgets.KeySelect):
-		if r, ok := s.cursorRow(); ok {
-			if s.checked[r.key()] {
-				delete(s.checked, r.key())
-			} else {
-				s.checked[r.key()] = true
+	case key.Matches(k, keyExpand):
+		if onRow && r.preset {
+			s.setOpen(r.g, true)
+		}
+	case key.Matches(k, keyCollapse):
+		switch {
+		case !onRow:
+		case r.preset:
+			s.setOpen(r.g, false)
+			s.clamp()
+		default: // a job: go to its preset
+			for i := s.cursor; i >= 0; i-- {
+				if v[i].preset {
+					s.cursor = i
+					break
+				}
 			}
+		}
+	case key.Matches(k, keyToggle):
+		if onRow && r.preset {
+			s.setOpen(r.g, !r.open)
+			s.clamp()
+		}
+	case key.Matches(k, widgets.KeySelect):
+		if onRow {
+			s.toggleSelect(r)
 		}
 	case key.Matches(k, keyClear):
 		s.checked = map[string]bool{}
 	case key.Matches(k, keyDelete):
 		s.askDelete()
 	case key.Matches(k, keyRename):
-		if r, ok := s.cursorRow(); ok && !r.missing && s.catErr == nil {
+		if onRow && (r.preset || (!r.e.missing && s.catErr == nil)) {
 			return s, s.startRename(r)
 		}
-	case key.Matches(k, keyOpen):
-		if r, ok := s.cursorRow(); ok && !r.missing && s.catErr == nil && s.deps.Open != nil {
-			if scr := s.deps.Open(r.job, r.name); scr != nil {
-				return s, core.Cmd(core.Push{Screen: scr})
-			}
+	case key.Matches(k, keyTrigger):
+		return s, s.trigger(r, onRow)
+	case key.Matches(k, keyEdit):
+		if onRow && !r.preset && !r.e.missing && s.catErr == nil && s.deps.Params != nil {
+			return s, s.startEdit(r.e)
 		}
 	}
 	return s, s.ensureDefs()
+}
+
+// trigger opens the Trigger for the job row, or for every existing job of
+// the preset row, with the preset applied.
+func (s *screen) trigger(r trow, onRow bool) tea.Cmd {
+	if !onRow || s.catErr != nil {
+		return nil
+	}
+	if !r.preset {
+		if r.e.missing || s.deps.Open == nil {
+			return nil
+		}
+		if scr := s.deps.Open(r.e.job, r.e.name); scr != nil {
+			return core.Cmd(core.Push{Screen: scr})
+		}
+		return nil
+	}
+	var jobs []string
+	for _, e := range r.g.entries {
+		if !e.missing {
+			jobs = append(jobs, e.job)
+		}
+	}
+	if len(jobs) == 0 || s.deps.OpenAll == nil {
+		return nil
+	}
+	if scr := s.deps.OpenAll(jobs, r.g.name); scr != nil {
+		return core.Cmd(core.Push{Screen: scr})
+	}
+	return nil
+}
+
+func (s *screen) toggleSelect(r trow) {
+	if !r.preset {
+		k := r.e.key()
+		if s.checked[k] {
+			delete(s.checked, k)
+		} else {
+			s.checked[k] = true
+		}
+		return
+	}
+	es := s.matching(r.g)
+	all := len(es) > 0
+	for _, e := range es {
+		all = all && s.checked[e.key()]
+	}
+	for _, e := range es {
+		if all {
+			delete(s.checked, e.key())
+		} else {
+			s.checked[e.key()] = true
+		}
+	}
 }
 
 func (s *screen) filterKey(k tea.KeyMsg) tea.Cmd {
@@ -427,37 +619,59 @@ func (s *screen) filterKey(k tea.KeyMsg) tea.Cmd {
 	return tea.Batch(c, s.ensureDefs())
 }
 
-// selected is the selected rows that are visible under the filter, in list
-// order. Rows the filter hides are never acted on.
-func (s *screen) selected() []row {
-	var out []row
-	for _, r := range s.visible() {
-		if s.checked[r.key()] {
-			out = append(out, r)
+// selected is the selected jobs the filter shows, in list order. Rows the
+// filter hides are never acted on.
+func (s *screen) selected() []entry {
+	var out []entry
+	for _, g := range s.groups {
+		for _, e := range s.matching(g) {
+			if s.checked[e.key()] {
+				out = append(out, e)
+			}
 		}
 	}
 	return out
 }
 
-// askDelete starts the y/n question for the selected presets, or the one under
+func plural(n int, one string) string {
+	if n == 1 {
+		return fmt.Sprintf("1 %s", one)
+	}
+	return fmt.Sprintf("%d %ss", n, one)
+}
+
+// askDelete starts the y/n question for the selected jobs, or the row under
 // the cursor when none is selected.
 func (s *screen) askDelete() {
-	targets := s.selected()
-	if len(targets) == 0 {
-		if r, ok := s.cursorRow(); ok {
-			targets = []row{r}
+	if sel := s.selected(); len(sel) > 0 {
+		s.confirm = sel
+		if len(sel) == 1 {
+			s.ask = fmt.Sprintf("Remove %s from preset %s? y/n", sel[0].label, sel[0].name)
+		} else {
+			s.ask = fmt.Sprintf("Remove %d jobs from their presets? y/n", len(sel))
 		}
+		return
 	}
-	s.confirm = targets
+	r, ok := s.cursorRow()
+	if !ok {
+		return
+	}
+	if r.preset {
+		s.confirm = append([]entry(nil), r.g.entries...)
+		s.ask = fmt.Sprintf("Delete preset %s for %s? y/n", r.g.name, plural(len(r.g.entries), "job"))
+		return
+	}
+	s.confirm = []entry{r.e}
+	s.ask = fmt.Sprintf("Remove %s from preset %s? y/n", r.e.label, r.e.name)
 }
 
 func (s *screen) confirmKey(k tea.KeyMsg) {
 	switch {
 	case key.Matches(k, keyYes):
-		targets := s.confirm
+		targets, ask := s.confirm, s.ask
 		s.confirm = nil
-		for _, r := range targets {
-			if err := s.deps.Store.Delete(r.name, []string{r.job}); err != nil {
+		for _, e := range targets {
+			if err := s.deps.Store.Delete(e.name, []string{e.job}); err != nil {
 				s.fail(err.Error())
 				s.reread("")
 				return
@@ -465,11 +679,15 @@ func (s *screen) confirmKey(k tea.KeyMsg) {
 		}
 		s.checked = map[string]bool{}
 		s.reread("")
-		if len(targets) == 1 {
-			s.flash, s.flashOK = fmt.Sprintf("Deleted preset %s for %s", targets[0].name, targets[0].label), true
-		} else {
-			s.flash, s.flashOK = fmt.Sprintf("Deleted %d presets", len(targets)), true
+		switch {
+		case strings.HasPrefix(ask, "Delete preset"):
+			s.flash = fmt.Sprintf("Deleted preset %s for %s", targets[0].name, plural(len(targets), "job"))
+		case len(targets) == 1:
+			s.flash = fmt.Sprintf("Removed %s from preset %s", targets[0].label, targets[0].name)
+		default:
+			s.flash = fmt.Sprintf("Removed %d jobs from their presets", len(targets))
 		}
+		s.flashOK = true
 	case key.Matches(k, keyNo):
 		s.confirm = nil
 	}
@@ -487,14 +705,21 @@ func (s *screen) reread(keep string) {
 	s.setRows(data, keep)
 }
 
-func (s *screen) startRename(r row) tea.Cmd {
+// ---- rename ----
+
+func (s *screen) startRename(r trow) tea.Cmd {
 	in := textinput.New()
 	in.Prompt, in.CharLimit, in.Width = "", nameLimit, 30
 	in.PlaceholderStyle, in.CompletionStyle = s.th.Placeholder, s.th.Placeholder
 	in.Cursor.SetMode(cursor.CursorStatic)
-	in.SetValue(r.name)
+	if r.preset {
+		s.renName, s.renJobs, s.renPrst = r.g.name, r.g.entries, true
+	} else {
+		s.renName, s.renJobs, s.renPrst = r.e.name, []entry{r.e}, false
+	}
+	in.SetValue(s.renName)
 	in.CursorEnd()
-	s.renIn, s.renaming, s.renRow = in, true, r
+	s.renIn, s.renaming = in, true
 	return s.renIn.Focus()
 }
 
@@ -505,7 +730,7 @@ func (s *screen) renameKey(k tea.KeyMsg) tea.Cmd {
 		return nil
 	case "enter":
 		s.renaming = false
-		s.rename(s.renRow, strings.TrimSpace(s.renIn.Value()))
+		s.rename(strings.TrimSpace(s.renIn.Value()))
 		return s.ensureDefs()
 	}
 	var c tea.Cmd
@@ -513,41 +738,125 @@ func (s *screen) renameKey(k tea.KeyMsg) tea.Cmd {
 	return c
 }
 
-// rename renames the preset for its own job only.
-func (s *screen) rename(r row, name string) {
+// rename renames the preset for the jobs being renamed only: every job under
+// a preset row, or the one job of a job row.
+func (s *screen) rename(name string) {
+	jobs := make([]string, 0, len(s.renJobs))
+	inRename := map[string]bool{}
+	for _, e := range s.renJobs {
+		jobs = append(jobs, e.job)
+		inRename[e.job] = true
+	}
 	var existing []presetview.Existing
-	for _, o := range s.rows {
-		if o.job == r.job {
-			existing = append(existing, presetview.Existing{Name: o.name, Job: r.label})
+	for _, g := range s.groups {
+		for _, e := range g.entries {
+			if inRename[e.job] {
+				existing = append(existing, presetview.Existing{Name: e.name, Job: e.label})
+			}
 		}
 	}
-	if msg := presetview.RenameRefusal(r.name, name, existing); msg != "" {
+	if msg := presetview.RenameRefusal(s.renName, name, existing); msg != "" {
 		s.fail(msg)
 		return
 	}
-	if name == r.name {
+	if name == s.renName {
 		return
 	}
-	if err := s.deps.Store.Rename(r.name, name, []string{r.job}); err != nil {
+	if err := s.deps.Store.Rename(s.renName, name, jobs); err != nil {
 		s.fail(err.Error())
 		return
 	}
-	delete(s.checked, r.key())
-	moved := r
-	moved.name = name
-	s.reread(moved.key())
+	for _, e := range s.renJobs {
+		delete(s.checked, e.key())
+	}
+	keep := "j\x00" + s.renJobs[0].job + "\x00" + strings.ToLower(name)
+	if s.renPrst {
+		keep = "p\x00" + strings.ToLower(name)
+		if o, ok := s.open[strings.ToLower(s.renName)]; ok { // the open state follows the name
+			s.open[strings.ToLower(name)] = o
+		}
+	} else if o, ok := s.open[strings.ToLower(name)]; !ok || !o {
+		s.open[strings.ToLower(name)] = true // show the renamed job
+	}
+	s.reread(keep)
 	if s.flash == "" {
-		s.flash, s.flashOK = fmt.Sprintf("Renamed %s to %s for %s", r.name, name, r.label), true
+		target := s.renJobs[0].label
+		if len(s.renJobs) > 1 {
+			target = fmt.Sprintf("%d jobs", len(s.renJobs))
+		}
+		s.flash, s.flashOK = fmt.Sprintf("Renamed %s to %s for %s", s.renName, name, target), true
 	}
 }
 
+// ---- edit ----
+
+// startEdit opens the job's parameter form filled with the preset's values.
+// The parameters are read on the first highlight; when that read is still
+// running the form opens as soon as it is done.
+func (s *screen) startEdit(e entry) tea.Cmd {
+	if msg := s.defsErr[e.job]; msg != "" {
+		s.fail("cannot read the job's parameters: " + msg)
+		return nil
+	}
+	defs, have := s.defs[e.job]
+	if !have {
+		s.editWant = e.job
+		s.flash, s.flashOK = "loading parameters…", true
+		return s.ensureDefs()
+	}
+	var shown []jenkins.ParamDef
+	for _, d := range defs {
+		if d.Type != "password" { // passwords are never shown or saved
+			shown = append(shown, d)
+		}
+	}
+	if len(shown) == 0 {
+		s.fail("nothing to edit: the job has no parameters besides passwords")
+		return nil
+	}
+	s.flash = ""
+	s.form = params.NewForm(e.label+" ▸ "+e.name, shown, params.Options{
+		Prefill: e.values,
+		Hint:    "enter on the last field saves into this preset, esc cancels. Passwords are not kept in presets.",
+	})
+	s.form.SetSize(s.w, max(s.h-4, 6))
+	s.editRow, s.editing = e, true
+	return s.form.Init()
+}
+
+func (s *screen) editKey(k tea.KeyMsg) tea.Cmd {
+	if k.String() == "esc" {
+		s.editing, s.form = false, nil
+		return s.ensureDefs()
+	}
+	cmd := s.form.Update(k)
+	if !s.form.Done() {
+		return cmd
+	}
+	e := s.editRow
+	if err := s.deps.Store.Save(e.name, map[string]map[string]string{e.job: s.form.Values()}); err != nil {
+		s.form.Reopen()
+		s.fail("save failed: " + err.Error())
+		return cmd
+	}
+	s.editing, s.form = false, nil
+	s.reread("j\x00" + e.key())
+	s.flash, s.flashOK = fmt.Sprintf("Saved preset %s for %s", e.name, e.label), true
+	return s.ensureDefs()
+}
+
+// ---- view ----
+
 func (s *screen) View() string {
+	if s.editing {
+		return s.form.View() + "\n\n" + s.footer()
+	}
 	switch {
 	case !s.loaded:
 		return s.th.MutedTxt.Render("Loading…")
 	case s.err != nil:
 		return s.th.ErrTitle.Render("Could not read the presets: " + ansi.Truncate(s.err.Error(), max(s.w-30, 10), "…"))
-	case len(s.rows) == 0:
+	case len(s.groups) == 0:
 		return s.th.MutedTxt.Render("No presets yet. Save one from a trigger: after filling the form, press s on the summary.")
 	}
 	// Budget: the filter row, a blank line, the list, the preview, then a
@@ -564,7 +873,7 @@ func (s *screen) View() string {
 	var b strings.Builder
 	b.WriteString(warn + s.filterRow() + "\n\n")
 	b.WriteString(strings.Join(list, "\n"))
-	if len(s.visible()) > 0 {
+	if len(s.rows()) > 0 {
 		pvl := preview
 		if len(pvl) > pv {
 			pvl = append(append([]string(nil), pvl[:pv-1]...), s.th.MutedTxt.Render("  …"))
@@ -589,10 +898,8 @@ func (s *screen) footer() string {
 	switch {
 	case s.renaming:
 		return "Rename preset: " + s.renIn.View()
-	case len(s.confirm) == 1:
-		return fmt.Sprintf("Delete preset %s for %s? y/n", s.confirm[0].name, s.confirm[0].label)
-	case len(s.confirm) > 1:
-		return fmt.Sprintf("Delete %d presets? y/n", len(s.confirm))
+	case len(s.confirm) > 0:
+		return s.ask
 	case s.flash != "" && s.flashOK:
 		return s.th.MutedTxt.Render(ansi.Truncate(s.flash, s.w, "…"))
 	case s.flash != "":
@@ -601,79 +908,103 @@ func (s *screen) footer() string {
 	return ""
 }
 
-// list draws the visible rows under their job headers in at most n lines,
-// scrolled so the cursor row (and its job header when it is the first row of
-// the job) is shown.
+// list draws the visible rows in at most n lines, scrolled so the cursor row
+// is shown.
 func (s *screen) list(n int) []string {
-	v := s.visible()
+	v := s.rows()
 	if len(v) == 0 {
 		return []string{s.th.MutedTxt.Render("no matches")}
 	}
-	var lines []string
-	cur, hdr, last := 0, -1, ""
+	lines := make([]string, len(v))
 	for i, r := range v {
-		if r.job != last {
-			last, hdr = r.job, len(lines)
-			h := s.th.Title.Render(r.label)
-			if r.missing {
-				h += "  " + s.th.Badge(core.StatusMissing)
-			}
-			lines = append(lines, h)
-		}
-		box := "[ ]"
-		if s.checked[r.key()] {
-			box = "[x]"
-		}
-		text := box + " " + r.name
-		switch {
-		case i == s.cursor:
-			cur = len(lines)
-			lines = append(lines, s.th.Selected.Render("› "+text))
-		case s.checked[r.key()]:
-			lines = append(lines, "  "+s.th.Selected.Render(text))
-		default:
-			lines = append(lines, "  "+text)
-		}
+		lines[i] = s.line(r, i == s.cursor)
 	}
-	top := cur
-	if hdr == cur-1 { // the first row of its job: keep the header with it
-		top = cur - 1 // its job header
+	if s.cursor < s.off {
+		s.off = s.cursor
 	}
-	if top < s.off {
-		s.off = top
-	}
-	if cur >= s.off+n {
-		s.off = cur - n + 1
+	if s.cursor >= s.off+n {
+		s.off = s.cursor - n + 1
 	}
 	s.off = max(min(s.off, max(len(lines)-n, 0)), 0)
-	end := min(s.off+n, len(lines))
-	out := lines[s.off:end]
+	out := lines[s.off:min(s.off+n, len(lines))]
 	for i := range out {
 		out[i] = ansi.Truncate(out[i], s.w, "…")
 	}
 	return out
 }
 
-// preview is the highlighted preset's values.
+func (s *screen) line(r trow, cur bool) string {
+	var text string
+	checked := false
+	if r.preset {
+		es := s.matching(r.g)
+		n := 0
+		for _, e := range es {
+			if s.checked[e.key()] {
+				n++
+			}
+		}
+		box, arrow := "[ ]", "▸"
+		if n > 0 && n == len(es) {
+			box, checked = "[x]", true
+		} else if n > 0 {
+			box = "[-]"
+		}
+		if r.open {
+			arrow = "▾"
+		}
+		text = arrow + " " + box + " " + r.g.name
+		tail := s.th.MutedTxt.Render("  " + plural(len(r.g.entries), "job"))
+		return s.mark(text, cur, checked, "") + tail
+	}
+	box := "[ ]"
+	if s.checked[r.e.key()] {
+		box, checked = "[x]", true
+	}
+	text = box + " " + r.e.label
+	tail := ""
+	if r.e.missing {
+		tail = "  " + s.th.Badge(core.StatusMissing)
+	}
+	return s.mark(text, cur, checked, "  ") + tail
+}
+
+// mark prefixes text with the cursor mark (or blanks) and indent, styled by
+// state.
+func (s *screen) mark(text string, cur, checked bool, indent string) string {
+	switch {
+	case cur:
+		return s.th.Selected.Render("› " + indent + text)
+	case checked:
+		return "  " + indent + s.th.Selected.Render(text)
+	}
+	return "  " + indent + text
+}
+
+// preview is the highlighted row: a preset's job count, or a job's values.
 func (s *screen) preview() []string {
 	r, ok := s.cursorRow()
 	if !ok {
 		return nil
 	}
-	out := []string{s.th.Title.Render(r.label + " ▸ " + r.name)}
+	if r.preset {
+		return []string{s.th.Title.Render(r.g.name), s.th.MutedTxt.Render("  " + plural(len(r.g.entries), "job"))}
+	}
+	e := r.e
+	out := []string{s.th.Title.Render(e.label + " ▸ " + e.name)}
 	note := func(t string) { out = append(out, s.th.MutedTxt.Render("  "+t)) }
 	switch {
-	case r.missing:
+	case e.missing:
 		note("(job no longer exists)")
-	case s.defsErr[r.job] != "":
-		note("(cannot read the job's parameters: " + s.defsErr[r.job] + ")")
+	case s.defsErr[e.job] != "":
+		note("(cannot read the job's parameters: " + s.defsErr[e.job] + ")")
 	default:
-		defs, have := s.defs[r.job]
+		defs, have := s.defs[e.job]
 		if !have {
 			note("loading parameters…")
 			break
 		}
-		for _, l := range presetview.Lines(defs, r.values, max(s.w-4, 20)) {
+		for _, l := range presetview.Lines(defs, e.values, max(s.w-4, 20)) {
 			note(l)
 		}
 	}

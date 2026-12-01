@@ -276,6 +276,16 @@ func newDeps(dir string) entry.Deps {
 		}
 	}
 
+	// openPresetGroup is openPreset for several jobs: the Trigger's several-jobs
+	// flow with the preset applied to each job that has it.
+	openPresetGroup := func(s *core.Session) core.PresetGroupOpener {
+		return func(jobs []string, preset string) core.Screen {
+			d := triggerDeps(s, collections.SelectionName, nil)
+			d.Preset = preset
+			return trigger.New(d, slices.Clone(jobs))
+		}
+	}
+
 	// resolveCollection finds the Collection (case-insensitive) and reads the
 	// catalog to flag missing members and name Multibranch branches. It blocks,
 	// so run it in a command; the returned closure builds the monitor and must
@@ -316,7 +326,8 @@ func newDeps(dir string) entry.Deps {
 		return catalog.New(s.Client, s.Config.ParentJob, opts...)
 	}
 
-	expanded := map[string]bool{} // the open folders of the Collections tree, kept for the run
+	expanded := map[string]bool{}    // the open folders of the Collections tree, kept for the run
+	presetsOpen := map[string]bool{} // the open presets of the Presets tree, kept for the run
 	return entry.Deps{
 		ConfigDir:      dir,
 		OpenCollection: openByName,
@@ -345,10 +356,12 @@ func newDeps(dir string) entry.Deps {
 		Catalog: func(s *core.Session) core.Screen { return newCatalog(s) },
 		Presets: func(s *core.Session) core.Screen {
 			return presets.New(presets.Deps{
-				Store:  config.PresetFile{Path: presetsPath},
-				Jobs:   func() ([]presets.Job, error) { return presetCatalog(client(s), s.Config.ParentJob) },
-				Params: func(job string) ([]jenkins.ParamDef, error) { return presetParams(client(s), job) },
-				Open:   openPreset(s),
+				Store:    config.PresetFile{Path: presetsPath},
+				Jobs:     func() ([]presets.Job, error) { return presetCatalog(client(s), s.Config.ParentJob) },
+				Params:   func(job string) ([]jenkins.ParamDef, error) { return presetParams(client(s), job) },
+				Open:     openPreset(s),
+				OpenAll:  openPresetGroup(s),
+				Expanded: presetsOpen,
 			})
 		},
 		Palette: func(s *core.Session) core.Screen {

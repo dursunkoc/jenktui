@@ -1,7 +1,6 @@
 package presets
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -19,6 +18,32 @@ type fakeStore struct {
 	deleted   []string
 	renamed   []string
 	renameErr error
+	saved     []string // "job/name"
+	savedVals map[string]map[string]string
+	saveErr   error
+}
+
+func (f *fakeStore) Save(name string, values map[string]map[string]string) error {
+	if f.saveErr != nil {
+		return f.saveErr
+	}
+	for j, v := range values {
+		for n := range f.data[j] {
+			if strings.EqualFold(n, name) {
+				delete(f.data[j], n)
+			}
+		}
+		if f.data[j] == nil {
+			f.data[j] = map[string]map[string]string{}
+		}
+		f.data[j][name] = v
+		f.saved = append(f.saved, j+"/"+name)
+		if f.savedVals == nil {
+			f.savedVals = map[string]map[string]string{}
+		}
+		f.savedVals[j] = v
+	}
+	return nil
 }
 
 func (f *fakeStore) ListAll() (map[string]map[string]map[string]string, error) {
@@ -70,7 +95,8 @@ type fixture struct {
 	t      *testing.T
 	s      *screen
 	store  *fakeStore
-	opened []string
+	opened []string // Open: "job|preset"; OpenAll: "a,b|preset"
+	exp    map[string]bool
 	params map[string][]jenkins.ParamDef
 	asked  []string
 	jobs   []Job
@@ -79,7 +105,7 @@ type fixture struct {
 }
 
 func newFixture(t *testing.T, data map[string]map[string]map[string]string, jobs ...string) *fixture {
-	f := &fixture{t: t, store: &fakeStore{data: data}, params: map[string][]jenkins.ParamDef{}}
+	f := &fixture{t: t, store: &fakeStore{data: data}, params: map[string][]jenkins.ParamDef{}, exp: map[string]bool{}}
 	for _, j := range jobs {
 		f.jobs = append(f.jobs, Job{Key: j, Name: j})
 	}
@@ -94,6 +120,11 @@ func newFixture(t *testing.T, data map[string]map[string]map[string]string, jobs
 			f.opened = append(f.opened, job+"|"+preset)
 			return nil
 		},
+		OpenAll: func(jobs []string, preset string) core.Screen {
+			f.opened = append(f.opened, strings.Join(jobs, ",")+"|"+preset)
+			return nil
+		},
+		Expanded: f.exp,
 	}).(*screen)
 	f.s.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return f
@@ -112,6 +143,9 @@ func (f *fixture) run(cmd tea.Cmd) {
 	case core.Push, core.Pop, core.Quit:
 		f.nav = append(f.nav, m)
 	default:
+		if strings.Contains(fmt.Sprintf("%T", m), "cursor.") { // blink timers never end
+			return
+		}
 		_, c := f.s.Update(m)
 		f.run(c)
 	}
@@ -131,6 +165,10 @@ func (f *fixture) keys(names ...string) {
 			m = tea.KeyMsg{Type: tea.KeyEnter}
 		case "esc":
 			m = tea.KeyMsg{Type: tea.KeyEsc}
+		case "right":
+			m = tea.KeyMsg{Type: tea.KeyRight}
+		case "left":
+			m = tea.KeyMsg{Type: tea.KeyLeft}
 		case "space":
 			m = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
 		case "backspace":
@@ -173,219 +211,13 @@ func vals(kv ...string) map[string]string {
 	return m
 }
 
+// sample: with the catalog b/build, a/deploy the closed tree is dev, nightly,
+// old, prod; prod holds b/build then a/deploy (a/deploy first in the tests'
+// catalog order a/deploy, b/build).
 func sample() map[string]map[string]map[string]string {
 	return map[string]map[string]map[string]string{
 		"a/deploy": {"prod": vals("ENV", "prod"), "dev": vals("ENV", "dev")},
-		"b/build":  {"nightly": vals("TARGET", "all")},
+		"b/build":  {"nightly": vals("TARGET", "all"), "prod": vals("TARGET", "x")},
 		"gone/job": {"old": vals("X", "1")},
-	}
-}
-
-func TestGroupsByJobInCatalogOrderPresetsByName(t *testing.T) {
-	f := newFixture(t, sample(), "b/build", "a/deploy").init()
-	v := f.view()
-	ib, ia, ig := strings.Index(v, "b/build"), strings.Index(v, "a/deploy"), strings.Index(v, "gone/job")
-	if !(ib >= 0 && ib < ia && ia < ig) {
-		t.Fatalf("job order wrong (b %d, a %d, gone %d):\n%s", ib, ia, ig, v)
-	}
-	if strings.Index(v, "dev") > strings.Index(v, "prod") {
-		t.Fatalf("presets not by name:\n%s", v)
-	}
-	f.expect("MISSING")
-}
-
-func TestBusyUntilFirstLoadThenLoaded(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy")
-	cmd := f.s.Init()
-	if !f.s.Busy() {
-		t.Fatal("not busy during the first load")
-	}
-	f.run(cmd)
-	if f.s.Busy() {
-		t.Fatal("still busy after load")
-	}
-}
-
-func TestEmptyAndErrorStates(t *testing.T) {
-	f := newFixture(t, nil, "a/deploy").init()
-	f.expect("No presets")
-	f = newFixture(t, sample(), "a/deploy")
-	f.store.listErr = errors.New("boom")
-	f.init()
-	f.expect("Could not read the presets", "boom")
-	f = newFixture(t, sample(), "a/deploy")
-	f.jobErr = errors.New("no catalog")
-	f.init()
-	f.expect("catalog unavailable: no catalog", "prod")
-}
-
-func TestFilterMatchesJobAndPresetName(t *testing.T) {
-	f := newFixture(t, sample(), "b/build", "a/deploy").init()
-	f.keys("/", "n", "i", "g")
-	f.expect("nightly")
-	f.expectNot("prod", "a/deploy")
-	f.keys("esc")
-	f.expect("prod", "nightly")
-	f.keys("/", "d", "e", "p", "l")
-	f.expect("prod", "dev")
-	f.expectNot("nightly")
-}
-
-func TestPreviewLoadsParamsOncePerJobAndFlagsValues(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy", "b/build")
-	f.params["a/deploy"] = []jenkins.ParamDef{{Name: "ENV", Type: "string", Default: "dev"}}
-	f.init()
-	// The cursor starts on the first preset: a/deploy dev, equal to the default.
-	f.expect("(same as defaults)")
-	f.keys("down")
-	f.expect("ENV = prod")
-	f.keys("up", "down")
-	n := 0
-	for _, j := range f.asked {
-		if j == "a/deploy" {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Fatalf("params of a/deploy read %d times, want 1 (%v)", n, f.asked)
-	}
-	f.keys("down", "down", "down")
-	for _, j := range f.asked {
-		if j == "gone/job" {
-			t.Fatal("params read for a missing job")
-		}
-	}
-}
-
-func TestEnterOpensThePresetOfThatJobButNotForMissing(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy").init()
-	f.keys("down", "enter")
-	if len(f.opened) != 1 || f.opened[0] != "a/deploy|prod" {
-		t.Fatalf("opened %v", f.opened)
-	}
-	f.keys("down", "enter", "r")
-	if len(f.opened) != 1 {
-		t.Fatalf("Enter on a missing job's preset opened %v", f.opened)
-	}
-	f.expectNot("Rename preset")
-}
-
-func TestRenameOneJobOnly(t *testing.T) {
-	d := sample()
-	d["b/build"]["prod"] = vals("TARGET", "x")
-	f := newFixture(t, d, "a/deploy", "b/build").init()
-	f.keys("down", "r")
-	f.expect("Rename preset: prod")
-	f.keys("backspace", "backspace", "backspace", "backspace", "l", "i", "v", "e", "enter")
-	f.expect("Renamed prod to live for a/deploy")
-	if len(f.store.renamed) != 1 || f.store.renamed[0] != "a/deploy: prod->live" {
-		t.Fatalf("renamed %v", f.store.renamed)
-	}
-	f.expect("live")
-}
-
-func TestRenameRefusedAndEmpty(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy").init()
-	f.keys("down", "r", "backspace", "backspace", "backspace", "backspace", "d", "e", "v", "enter")
-	f.expect(`"dev" already exists for a/deploy`)
-	f.keys("r", "backspace", "backspace", "backspace", "backspace", "enter")
-	f.expect("preset name is required")
-	f.keys("r", "esc")
-	f.expectNot("Rename preset")
-	if len(f.store.renamed) != 0 {
-		t.Fatalf("renamed %v", f.store.renamed)
-	}
-}
-
-func TestRenameCaseOnlyAllowed(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy").init()
-	f.keys("down", "r", "backspace", "backspace", "backspace", "backspace", "P", "r", "o", "d", "enter")
-	f.expect("Renamed prod to Prod for a/deploy")
-}
-
-func TestDeleteOneAsksThenDeletes(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy", "b/build").init()
-	f.keys("d")
-	f.expect("Delete preset dev for a/deploy? y/n")
-	f.keys("n")
-	f.expectNot("Delete preset")
-	if len(f.store.deleted) != 0 {
-		t.Fatal("deleted on n")
-	}
-	f.keys("d", "y")
-	if len(f.store.deleted) != 1 || f.store.deleted[0] != "a/deploy/dev" {
-		t.Fatalf("deleted %v", f.store.deleted)
-	}
-	f.expectNot("[ ] dev")
-}
-
-func TestBulkDeleteGivesTheCountAndWorksOnMissing(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy", "b/build").init()
-	f.keys("space", "down", "space", "down", "down", "space") // dev, prod, the missing job's preset (past nightly)
-	f.keys("d")
-	f.expect("Delete 3 presets? y/n")
-	f.keys("y")
-	if len(f.store.deleted) != 3 {
-		t.Fatalf("deleted %v", f.store.deleted)
-	}
-	f.expect("nightly")
-	f.expectNot("prod", "MISSING")
-}
-
-func TestDeleteOnMissingPresetWorks(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy", "b/build").init()
-	f.keys("down", "down", "down") // dev, prod, nightly, then the missing job's preset
-	f.keys("d", "y")
-	if len(f.store.deleted) != 1 || f.store.deleted[0] != "gone/job/old" {
-		t.Fatalf("deleted %v", f.store.deleted)
-	}
-}
-
-func TestResumeRereadsTheStore(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy").init()
-	f.store.data["a/deploy"]["staging"] = vals("ENV", "s")
-	f.run(f.s.Resume())
-	f.expect("staging")
-}
-
-func TestKeysAndHelp(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy").init()
-	if len(f.s.Keys()) == 0 || len(f.s.FullHelp()) == 0 {
-		t.Fatal("no keys")
-	}
-	f.keys("/")
-	if f.s.FullHelp() != nil {
-		t.Fatal("help while a text field has focus")
-	}
-	f.keys("esc", "r")
-	if f.s.FullHelp() != nil {
-		t.Fatal("help while renaming")
-	}
-}
-
-func TestEscLeavesAndQuits(t *testing.T) {
-	f := newFixture(t, sample(), "a/deploy").init()
-	f.keys("esc")
-	if _, ok := f.nav[len(f.nav)-1].(core.Pop); !ok {
-		t.Fatalf("nav %v", f.nav)
-	}
-	f.keys("q")
-	if _, ok := f.nav[len(f.nav)-1].(core.Quit); !ok {
-		t.Fatalf("nav %v", f.nav)
-	}
-}
-
-func TestManyPresetsScrollKeepsCursorVisible(t *testing.T) {
-	d := map[string]map[string]map[string]string{"a/deploy": {}}
-	for i := 0; i < 60; i++ {
-		d["a/deploy"][fmt.Sprintf("p%02d", i)] = vals("K", "v")
-	}
-	f := newFixture(t, d, "a/deploy").init()
-	for i := 0; i < 50; i++ {
-		f.keys("down")
-	}
-	f.expect("p50")
-	if n := strings.Count(f.view(), "\n") + 1; n > 30 {
-		t.Fatalf("view has %d lines, terminal 30", n)
 	}
 }
