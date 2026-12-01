@@ -1,0 +1,23 @@
+docs/spec-presets-usability.md
+  s_6dbbbc5ea0a41b::t_09a27739be22fa 1-124
+GLOSSARY.md
+  s_6dbbbc5ea0a41b::t_e9fb30e8dc6882 26
+TODO.md
+  s_6dbbbc5ea0a41b::t_05af982f0520f5 121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6fa3cb770f27b9e58f4b1a8b36cdc14ddff2706c",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
