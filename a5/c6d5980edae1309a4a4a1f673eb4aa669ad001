@@ -1,0 +1,47 @@
+main.go
+  s_6dbbbc5ea0a41b::t_c40f8dc71d9466 201-216,222-244,247
+  s_6dbbbc5ea0a41b::t_5ed227eb628c6e 76-80,218-219
+internal/ui/trigger/presets_test.go
+  s_6dbbbc5ea0a41b::t_b735406315fa2f 28-29
+  s_6dbbbc5ea0a41b::t_917a32fe774002 69
+  s_6dbbbc5ea0a41b::t_59a809dd4ad55a 194,202,219
+docs/HANDOFF.md
+  s_6dbbbc5ea0a41b::t_67d7949d5e3e44 37-38
+docs/ui-contract.md
+  s_6dbbbc5ea0a41b::t_67d7949d5e3e44 127,131,133
+internal/ui/trigger/presets.go
+  s_6dbbbc5ea0a41b::t_14e52057ce2509 15,48-50,234-237,239-252,299-302,307-308,310-311,319,324-329,331-332,351-357,359-360,368-369,376-504,565-567,588-602
+internal/ui/trigger/presetstep_test.go
+  s_6dbbbc5ea0a41b::t_59e95664c8a7a5 1-412
+internal/ui/core/preset.go
+  s_6dbbbc5ea0a41b::t_8b882fbef05f2a 1-7
+README.md
+  s_6dbbbc5ea0a41b::t_69d6b1682a1a64 136,173-174
+e2e_presets_test.go
+  s_6dbbbc5ea0a41b::t_6ea28db1b1c059 250
+  s_6dbbbc5ea0a41b::t_5d3322e72a8dc8 226-249,251-252
+  s_6dbbbc5ea0a41b::t_b4c819bb65a172 10
+  s_6dbbbc5ea0a41b::t_c5eea0ee5e0068 140,213,215
+  s_6dbbbc5ea0a41b::t_e134a704db1a73 95-139,141-212,214,216-225,253
+internal/ui/trigger/trigger.go
+  s_6dbbbc5ea0a41b::t_6f656df4514f69 52-57,90,129-132,197-199,356-365,368,779-789,812-820,892
+  s_6dbbbc5ea0a41b::t_14e52057ce2509 271-275
+GLOSSARY.md
+  s_6dbbbc5ea0a41b::t_69d6b1682a1a64 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a5c6d5980edae1309a4a4a1f673eb4aa669ad001",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
