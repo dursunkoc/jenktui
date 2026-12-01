@@ -342,6 +342,20 @@ func newDeps(dir string) entry.Deps {
 				OpenJob: func(fullName string) core.Screen {
 					return newCatalog(s, catalog.WithFilter(widgets.QuoteGlob(fullName)))
 				},
+				Presets: func() (map[string][]string, error) {
+					all, err := config.PresetFile{Path: presetsPath}.ListAll()
+					if err != nil {
+						return nil, err
+					}
+					out := make(map[string][]string, len(all))
+					for job, byName := range all {
+						for name := range byName {
+							out[job] = append(out[job], name)
+						}
+					}
+					return out, nil
+				},
+				OpenPreset: openPreset(s),
 			})
 		},
 		Collections: func(s *core.Session) core.Screen {

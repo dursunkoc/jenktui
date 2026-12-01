@@ -251,3 +251,29 @@ func TestPresetOpenerStartsTheSummaryAndRunsInTheSelectionMonitor(t *testing.T) 
 		t.Fatalf("last_used not written for prod:\n%s", got)
 	}
 }
+
+func TestJumpListsPresetsAndOpensTheTriggerInTheSelectionMonitor(t *testing.T) {
+	f := newFixture(t)
+	paramJob(f)
+	h := presetsHarness(t, f, twoPresets+"\n[[preset]]\njob = \"team/gone/job\"\nname = \"orphan\"\n")
+	h.key("ctrl+p")
+	h.expectTitle("Jump to")
+	h.expect("◆ Ops", "api › deploy ▸ dev", "api › deploy ▸ prod")
+	h.expectNot("orphan")
+	h.typeText("prod")
+	h.expectNot("▸ dev")
+	h.key("enter")
+	h.expect("Ready to trigger 1 job(s)", "  ENV = prod")
+	// Esc: summary -> form -> the screen below the palette (it was replaced).
+	h.key("esc", "esc")
+	h.expectTitle("Collections")
+
+	h.key("ctrl+p")
+	h.typeText("deploy ▸ prod")
+	h.key("enter")
+	h.key("y")
+	h.expectTitle("Run Monitor: Selection")
+	if tr := triggerFor(t, f, "team/api/deploy"); tr.Params.Get("ENV") != "prod" {
+		t.Fatalf("trigger %+v", tr)
+	}
+}
