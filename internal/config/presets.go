@@ -75,13 +75,23 @@ func (p PresetFile) Load(jobs []string) (map[string]map[string]map[string]string
 	if err != nil {
 		return nil, err
 	}
-	want := make(map[string]bool, len(jobs))
+	return loadJobs(d, jobSet(jobs)), nil
+}
+
+// jobSet is the set of the named jobs.
+func jobSet(jobs []string) map[string]bool {
+	in := make(map[string]bool, len(jobs))
 	for _, j := range jobs {
-		want[j] = true
+		in[j] = true
 	}
+	return in
+}
+
+// loadJobs groups the entries of the listed jobs (all jobs when want is nil).
+func loadJobs(d *presetDoc, want map[string]bool) map[string]map[string]map[string]string {
 	out := map[string]map[string]map[string]string{}
 	for _, e := range d.Items {
-		if !want[e.Job] {
+		if want != nil && !want[e.Job] {
 			continue
 		}
 		if out[e.Job] == nil {
@@ -95,7 +105,7 @@ func (p PresetFile) Load(jobs []string) (map[string]map[string]map[string]string
 		}
 		out[e.Job][e.Name] = cloneValues(e.Values)
 	}
-	return out, nil
+	return out
 }
 
 // Save stores values (job -> values) under name, replacing a preset of the
@@ -147,10 +157,7 @@ func (p PresetFile) Delete(name string, jobs []string) error {
 	if err != nil {
 		return err
 	}
-	in := make(map[string]bool, len(jobs))
-	for _, j := range jobs {
-		in[j] = true
-	}
+	in := jobSet(jobs)
 	kept := d.Items[:0:0]
 	for _, e := range d.Items {
 		if in[e.Job] && strings.EqualFold(e.Name, name) {
@@ -197,11 +204,7 @@ func (p PresetFile) ListAll() (map[string]map[string]map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobs := make([]string, 0, len(d.Items))
-	for _, e := range d.Items {
-		jobs = append(jobs, e.Job)
-	}
-	return p.Load(jobs)
+	return loadJobs(d, nil), nil
 }
 
 // MarkUsed records at as the last use of the preset of that name (letter case
@@ -211,10 +214,7 @@ func (p PresetFile) MarkUsed(name string, jobs []string, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	in := make(map[string]bool, len(jobs))
-	for _, j := range jobs {
-		in[j] = true
-	}
+	in := jobSet(jobs)
 	changed := false
 	for i, e := range d.Items {
 		if in[e.Job] && strings.EqualFold(e.Name, name) {
@@ -240,10 +240,7 @@ func (p PresetFile) Rename(oldName, newName string, jobs []string) error {
 	if err != nil {
 		return err
 	}
-	in := make(map[string]bool, len(jobs))
-	for _, j := range jobs {
-		in[j] = true
-	}
+	in := jobSet(jobs)
 	for _, e := range d.Items {
 		if in[e.Job] && strings.EqualFold(e.Name, newName) && !strings.EqualFold(e.Name, oldName) {
 			return fmt.Errorf("a preset named %q already exists", e.Name)
