@@ -48,7 +48,7 @@ A preset name never groups Jobs: presets that share a name on different Jobs are
 ### Saving
 
 21. As a developer who applied a preset and changed a value, I want the save prompt to start with that preset's name, so that updating it is `s`, `Enter`.
-22. As a developer, I want the prompt to show `replaces "<name>" for N jobs` while the typed name matches an existing preset, so that I know I am overwriting before I press `Enter`.
+22. As a developer, I want the prompt to show `replaces "<name>" for <job>` (`for N jobs` when it matches several) while the typed name matches an existing preset, so that I know I am overwriting before I press `Enter`.
 23. As a developer who applied no preset, I want the save prompt to start empty, as today.
 
 ### Jump
@@ -95,7 +95,7 @@ A preset name never groups Jobs: presets that share a name on different Jobs are
 - **Starting a trigger from a preset.** The trigger screen gets an option to start with a given job's preset already chosen: it loads the job's parameters, applies the preset as the preset step would, and opens the summary. The preset step is skipped; `Esc` from the summary goes to the form, and from the form leaves the screen. `main.go` wires this for the Jump and the Presets screen with the Selection Run Monitor as the target.
 - **Jump.** The Jump's dependencies gain a preset lister (read each time the Jump opens, in its own command like the Collections and the catalog) and an opener for a preset row. Rows read `<job> ▸ <preset>`; a preset whose job is not in the loaded catalog is not shown. The Jump stays a list with no selection column.
 - **Presets screen.** A new screen package, built by `main.go` from its own dependencies (the preset store, the catalog reader, a parameter-definition reader, the trigger opener). It is a Menu item after Overview. It reads the store and the catalog on entry and again when uncovered (it is a Resumer), groups rows under job headers, filters with `/`, selects with `Space`, and keeps the parameter definitions it loads per job for as long as it is open. It is Busy while its first load runs. Screens never import each other: the trigger opener comes in through a constructor.
-- **Save prompt.** The prompt is pre-filled with the applied preset's name; while the typed name matches an existing preset (case-insensitive) on any job being saved, the footer shows `replaces "<name>" for N jobs`.
+- **Save prompt.** The prompt is pre-filled with the applied preset's name; while the typed name matches an existing preset (case-insensitive) on any job being saved, the footer shows `replaces "<name>" for <job>` when one job matches and `for N jobs` otherwise, like Saved and Renamed.
 - **Rename prompt.** `r` opens a one-line prompt pre-filled with the current name, in the footer, taking every key until `Enter` or `Esc`, like the save prompt. Results show in the footer: `Renamed <old> to <new> for <N> jobs` (or `for <job>`), `preset name is required`, the "already exists" refusal, or the write error.
 - **Docs in the same change:** README (Triggering, the key table, the Presets screen, the Jump), GLOSSARY, `docs/ui-contract.md` (Trigger section, `trigger.Deps`, the Jump, a new Presets screen section, Menu items), `docs/HANDOFF.md` (package table), TODO. The wiki pages Triggering, Keyboard-Reference and Configuration are updated and left uncommitted for the owner.
 

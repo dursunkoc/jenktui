@@ -27,9 +27,9 @@ A Go 1.27 terminal UI for Jenkins built on Bubble Tea. The user supplies a Jenki
 | `internal/branchfilter` | Pure glob matcher and filter for Multibranch branch names. |
 | `internal/paramsmerge` | Pure logic that finds Common Parameters across jobs and resolves final values per job. |
 | `internal/ui/core` | `Screen` interface, `Router` (with `Ctrl+P` and the optional `Pauser`, `Resumer` and `Busy` interfaces), theme (`ApplyColorEnv` for `NO_COLOR`), keymap, `Loading` spinner. Documented in `docs/ui-contract.md`. |
-| `internal/ui/presets` | Presets screen from the menu: every preset grouped by job with the shared preview, trigger (through `core.PresetOpener`), rename, delete and bulk delete; MISSING jobs delete-only. Own `Store` interface, wired in `main.go`. |
+| `internal/ui/presets` | Presets screen from the menu: every preset grouped by job with the shared preview, trigger (through `core.PresetOpener`), rename, delete and bulk delete (selected rows the filter hides are left alone); MISSING jobs delete-only; a catalog read error lists every preset unflagged with a warning line. Own `Store` interface, wired in `main.go`. |
 | `internal/ui/overview` | Overview from the menu: each Collection's failed, running, queued and missing jobs, counted from folder `color` listings. |
-| `internal/ui/palette` | `Ctrl+P` jump: Collections and jobs, `Enter` opens a Collection's Run Monitor or the catalog filtered to a job. |
+| `internal/ui/palette` | `Ctrl+P` jump: Collections, preset rows (`<job> ▸ <preset>`) and jobs; `Enter` opens a Collection's Run Monitor, the Trigger summary for a preset (builds go to the Selection Run Monitor) or the catalog filtered to a job. |
 | `internal/sysint` | Opening the browser, copying, desktop notifications and the bell, with injectable runners. Notifications go through the terminal (OSC 9/777/99) when it supports them, else `osascript` or `notify-send` with the embedded icon (`docs/icon/make_icon.py`). Tests swap `newSys` in `main.go` so they never start a real process. |
 | `internal/ui/widgets` | Filterable multi-select list (text filter with wildcards, status filter, reorder) with name, branch and status columns. A blank line, the filter row, a blank line and the column titles (Pipeline, Branch, Status) sit above the rows. |
 | `internal/ui/entry` | Splash, first-run setup, login, menu. |
