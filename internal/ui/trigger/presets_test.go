@@ -5,10 +5,57 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/dursunkoc/jenktui/internal/config"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 )
+
+// Both the real file type and the fake satisfy the screen's store interface.
+var (
+	_ PresetStore = config.PresetFile{}
+	_ PresetStore = (*fakeStore)(nil)
+)
+
+type renameCall struct {
+	old, new string
+	jobs     []string
+}
+
+type usedCall struct {
+	name string
+	jobs []string
+	at   time.Time
+}
+
+func (f *fakeStore) LastUsed(jobs []string) (map[string]map[string]time.Time, error) {
+	if f.loadErr != nil {
+		return nil, f.loadErr
+	}
+	out := map[string]map[string]time.Time{}
+	for _, j := range jobs {
+		if u, ok := f.used[j]; ok {
+			out[j] = u
+		}
+	}
+	return out, nil
+}
+func (f *fakeStore) ListAll() ([]PresetInfo, error) { return f.all, f.listErr }
+func (f *fakeStore) MarkUsed(name string, jobs []string, at time.Time) error {
+	if f.markErr != nil {
+		return f.markErr
+	}
+	f.marks = append(f.marks, usedCall{name, jobs, at})
+	return nil
+}
+func (f *fakeStore) Rename(oldName, newName string, jobs []string) error {
+	if f.renameErr != nil {
+		return f.renameErr
+	}
+	f.renames = append(f.renames, renameCall{oldName, newName, jobs})
+	return nil
+}
 
 type saveCall struct {
 	name   string
@@ -20,13 +67,20 @@ type delCall struct {
 }
 
 type fakeStore struct {
-	data    map[string]map[string]map[string]string
-	loadErr error
-	saveErr error
-	delErr  error
-	loads   int
-	saves   []saveCall
-	dels    []delCall
+	used      map[string]map[string]time.Time // job -> name -> last use
+	all       []PresetInfo
+	listErr   error
+	renameErr error
+	markErr   error
+	renames   []renameCall
+	marks     []usedCall
+	data      map[string]map[string]map[string]string
+	loadErr   error
+	saveErr   error
+	delErr    error
+	loads     int
+	saves     []saveCall
+	dels      []delCall
 }
 
 func (f *fakeStore) Load(jobs []string) (map[string]map[string]map[string]string, error) {

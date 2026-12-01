@@ -5,10 +5,12 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/dursunkoc/jenktui/internal/config"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/paramsmerge"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
@@ -25,7 +27,22 @@ type PresetStore interface {
 	Save(name string, values map[string]map[string]string) error
 	// Delete removes the preset of that name (letter case ignored) for each job.
 	Delete(name string, jobs []string) error
+	// LastUsed returns job -> preset name -> last use for the given jobs.
+	// Presets never used are absent.
+	LastUsed(jobs []string) (map[string]map[string]time.Time, error)
+	// ListAll returns every preset of every job.
+	ListAll() ([]PresetInfo, error)
+	// MarkUsed records at as the last use of the preset of that name (letter
+	// case ignored) for each job that has it.
+	MarkUsed(name string, jobs []string, at time.Time) error
+	// Rename renames a preset for the given jobs. It refuses a new name that
+	// a listed job already has (letter case ignored) and allows a change of
+	// letter case alone.
+	Rename(oldName, newName string, jobs []string) error
 }
+
+// PresetInfo is one preset of one job with its last use (zero: never used).
+type PresetInfo = config.PresetInfo
 
 var saveKey = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save preset"))
 
