@@ -216,7 +216,7 @@ func TestEmptyAndErrorStates(t *testing.T) {
 	f = newFixture(t, sample(), "a/deploy")
 	f.jobErr = errors.New("no catalog")
 	f.init()
-	f.expect("Could not read the catalog", "no catalog")
+	f.expect("catalog unavailable: no catalog", "prod")
 }
 
 func TestFilterMatchesJobAndPresetName(t *testing.T) {

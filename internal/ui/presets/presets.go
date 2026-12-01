@@ -136,12 +136,15 @@ func (s *screen) Title() string { return "Presets" }
 func (s *screen) Busy() bool { return s.busy }
 
 func (s *screen) Subtitle() string {
-	if !s.loaded || s.err != nil || s.catErr != nil {
+	if !s.loaded || s.err != nil {
 		return ""
 	}
 	out := fmt.Sprintf("%d presets", len(s.rows))
-	if n := len(s.checked); n > 0 {
+	if n := len(s.selected()); n > 0 {
 		out += fmt.Sprintf(" · %d selected", n)
+		if hidden := len(s.checked) - n; hidden > 0 {
+			out += fmt.Sprintf(" (%d hidden)", hidden)
+		}
 	}
 	if s.filter.Value() != "" {
 		out += fmt.Sprintf(" · %d shown", len(s.visible()))
@@ -220,8 +223,11 @@ func (s *screen) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 		}
 		s.busy, s.loaded = false, true
 		s.err, s.catErr = m.err, m.catalogE
-		if m.err == nil && m.catalogE == nil {
-			s.jobs = m.jobs
+		if m.err == nil {
+			s.jobs = nil
+			if m.catalogE == nil {
+				s.jobs = m.jobs
+			}
 			s.setRows(m.data, "")
 		}
 		return s, s.ensureDefs()
@@ -274,7 +280,7 @@ func (s *screen) setRows(data map[string]map[string]map[string]string, keep stri
 	}
 	sort.Strings(gone)
 	for _, j := range gone {
-		add(j, j, true)
+		add(j, j, s.catErr == nil)
 	}
 	s.rows = rows
 	valid := map[string]bool{}
@@ -324,7 +330,7 @@ func (s *screen) clamp() {
 // preset's job, unless they are cached, being read, failed, or the job is gone.
 func (s *screen) ensureDefs() tea.Cmd {
 	r, ok := s.cursorRow()
-	if !ok || r.missing || s.deps.Params == nil {
+	if !ok || r.missing || s.catErr != nil || s.deps.Params == nil {
 		return nil
 	}
 	if _, have := s.defs[r.job]; have || s.defsBusy[r.job] {
@@ -383,11 +389,11 @@ func (s *screen) key(k tea.KeyMsg) (core.Screen, tea.Cmd) {
 	case key.Matches(k, keyDelete):
 		s.askDelete()
 	case key.Matches(k, keyRename):
-		if r, ok := s.cursorRow(); ok && !r.missing {
+		if r, ok := s.cursorRow(); ok && !r.missing && s.catErr == nil {
 			return s, s.startRename(r)
 		}
 	case key.Matches(k, keyOpen):
-		if r, ok := s.cursorRow(); ok && !r.missing && s.deps.Open != nil {
+		if r, ok := s.cursorRow(); ok && !r.missing && s.catErr == nil && s.deps.Open != nil {
 			if scr := s.deps.Open(r.job, r.name); scr != nil {
 				return s, core.Cmd(core.Push{Screen: scr})
 			}
@@ -421,15 +427,22 @@ func (s *screen) filterKey(k tea.KeyMsg) tea.Cmd {
 	return tea.Batch(c, s.ensureDefs())
 }
 
+// selected is the selected rows that are visible under the filter, in list
+// order. Rows the filter hides are never acted on.
+func (s *screen) selected() []row {
+	var out []row
+	for _, r := range s.visible() {
+		if s.checked[r.key()] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // askDelete starts the y/n question for the selected presets, or the one under
 // the cursor when none is selected.
 func (s *screen) askDelete() {
-	var targets []row
-	for _, r := range s.rows {
-		if s.checked[r.key()] {
-			targets = append(targets, r)
-		}
-	}
+	targets := s.selected()
 	if len(targets) == 0 {
 		if r, ok := s.cursorRow(); ok {
 			targets = []row{r}
@@ -534,8 +547,6 @@ func (s *screen) View() string {
 		return s.th.MutedTxt.Render("Loading…")
 	case s.err != nil:
 		return s.th.ErrTitle.Render("Could not read the presets: " + ansi.Truncate(s.err.Error(), max(s.w-30, 10), "…"))
-	case s.catErr != nil:
-		return s.th.ErrTitle.Render("Could not read the catalog: " + ansi.Truncate(s.catErr.Error(), max(s.w-30, 10), "…"))
 	case len(s.rows) == 0:
 		return s.th.MutedTxt.Render("No presets yet. Save one from a trigger: after filling the form, press s on the summary.")
 	}
@@ -543,10 +554,15 @@ func (s *screen) View() string {
 	// blank line and the footer.
 	preview := s.preview()
 	room := max(s.h-4, 6)
+	warn := ""
+	if s.catErr != nil { // job existence is unknown: list every preset, flag nothing
+		warn = s.th.FailTxt.Render(ansi.Truncate("catalog unavailable: "+oneLine(s.catErr.Error()), s.w, "…")) + "\n"
+		room--
+	}
 	pv := min(len(preview), max(room/3, 3))
 	list := s.list(max(room-pv-1, 3))
 	var b strings.Builder
-	b.WriteString(s.filterRow() + "\n\n")
+	b.WriteString(warn + s.filterRow() + "\n\n")
 	b.WriteString(strings.Join(list, "\n"))
 	if len(s.visible()) > 0 {
 		pvl := preview
@@ -662,4 +678,10 @@ func (s *screen) preview() []string {
 		}
 	}
 	return out
+}
+
+// oneLine is msg cut at its first line break.
+func oneLine(msg string) string {
+	first, _, _ := strings.Cut(msg, "\n")
+	return strings.TrimSpace(first)
 }
