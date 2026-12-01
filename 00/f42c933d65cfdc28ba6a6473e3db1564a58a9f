@@ -1,0 +1,29 @@
+internal/presetview/presetview.go
+  s_6dbbbc5ea0a41b::t_715289cb499923 16-34
+  s_6dbbbc5ea0a41b::t_6c476557576819 8
+  s_6dbbbc5ea0a41b::t_39c5fdb70a3715 35
+internal/ui/trigger/presets.go
+  s_6dbbbc5ea0a41b::t_14e52057ce2509 446
+  s_6dbbbc5ea0a41b::t_cd2099ab14837b 443,449-455
+internal/presetview/presetview_test.go
+  s_6dbbbc5ea0a41b::t_f3084e0dff64c6 11-26
+internal/ui/presets/presets.go
+  s_6dbbbc5ea0a41b::t_b6a23f636d8152 507-508
+  s_6dbbbc5ea0a41b::t_5a00bb90b2737d 505,511-517
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "00f42c933d65cfdc28ba6a6473e3db1564a58a9f",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
