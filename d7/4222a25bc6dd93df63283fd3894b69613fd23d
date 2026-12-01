@@ -1,0 +1,23 @@
+internal/ui/trigger/presetstep_test.go
+  s_6dbbbc5ea0a41b::t_deb5d35d2fe4c3 413-436
+internal/ui/trigger/trigger.go
+  s_6dbbbc5ea0a41b::t_52c02375958511 52-57,357
+internal/ui/core/preset.go
+  s_6dbbbc5ea0a41b::t_9b6eb98464bcbf 8-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d74222a25bc6dd93df63283fd3894b69613fd23d",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
