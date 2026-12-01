@@ -8,15 +8,10 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/dursunkoc/jenktui/internal/config"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 )
 
-// Both the real file type and the fake satisfy the screen's store interface.
-var (
-	_ PresetStore = config.PresetFile{}
-	_ PresetStore = (*fakeStore)(nil)
-)
+var _ PresetStore = (*fakeStore)(nil)
 
 type renameCall struct {
 	old, new string
@@ -41,7 +36,9 @@ func (f *fakeStore) LastUsed(jobs []string) (map[string]map[string]time.Time, er
 	}
 	return out, nil
 }
-func (f *fakeStore) ListAll() ([]PresetInfo, error) { return f.all, f.listErr }
+func (f *fakeStore) ListAll() (map[string]map[string]map[string]string, error) {
+	return f.data, f.listErr
+}
 func (f *fakeStore) MarkUsed(name string, jobs []string, at time.Time) error {
 	if f.markErr != nil {
 		return f.markErr
@@ -68,7 +65,6 @@ type delCall struct {
 
 type fakeStore struct {
 	used      map[string]map[string]time.Time // job -> name -> last use
-	all       []PresetInfo
 	listErr   error
 	renameErr error
 	markErr   error

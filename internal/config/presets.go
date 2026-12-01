@@ -25,15 +25,6 @@ type presetEntry struct {
 	LastUsed string `toml:"last_used,omitempty"`
 }
 
-// PresetInfo is one preset of one job, as ListAll returns it. A zero LastUsed
-// means the preset was never used.
-type PresetInfo struct {
-	Job      string
-	Name     string
-	Values   map[string]string
-	LastUsed time.Time
-}
-
 func (e presetEntry) lastUsed() time.Time {
 	t, err := time.Parse(time.RFC3339, e.LastUsed)
 	if err != nil {
@@ -199,17 +190,18 @@ func (p PresetFile) LastUsed(jobs []string) (map[string]map[string]time.Time, er
 	return out, nil
 }
 
-// ListAll returns every preset of every job, in file order.
-func (p PresetFile) ListAll() ([]PresetInfo, error) {
+// ListAll returns job -> preset name -> values for every job, like Load for
+// all jobs.
+func (p PresetFile) ListAll() (map[string]map[string]map[string]string, error) {
 	d, err := p.read()
 	if err != nil {
 		return nil, err
 	}
-	out := make([]PresetInfo, 0, len(d.Items))
+	jobs := make([]string, 0, len(d.Items))
 	for _, e := range d.Items {
-		out = append(out, PresetInfo{Job: e.Job, Name: e.Name, Values: cloneValues(e.Values), LastUsed: e.lastUsed()})
+		jobs = append(jobs, e.Job)
 	}
-	return out, nil
+	return p.Load(jobs)
 }
 
 // MarkUsed records at as the last use of the preset of that name (letter case

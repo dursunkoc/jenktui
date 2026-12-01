@@ -10,7 +10,6 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/dursunkoc/jenktui/internal/config"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/paramsmerge"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
@@ -30,8 +29,8 @@ type PresetStore interface {
 	// LastUsed returns job -> preset name -> last use for the given jobs.
 	// Presets never used are absent.
 	LastUsed(jobs []string) (map[string]map[string]time.Time, error)
-	// ListAll returns every preset of every job.
-	ListAll() ([]PresetInfo, error)
+	// ListAll returns job -> preset name -> values for every job.
+	ListAll() (map[string]map[string]map[string]string, error)
 	// MarkUsed records at as the last use of the preset of that name (letter
 	// case ignored) for each job that has it.
 	MarkUsed(name string, jobs []string, at time.Time) error
@@ -40,9 +39,6 @@ type PresetStore interface {
 	// letter case alone.
 	Rename(oldName, newName string, jobs []string) error
 }
-
-// PresetInfo is one preset of one job with its last use (zero: never used).
-type PresetInfo = config.PresetInfo
 
 var saveKey = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save preset"))
 

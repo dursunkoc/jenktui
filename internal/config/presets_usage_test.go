@@ -21,7 +21,7 @@ func TestPresetsOldFileLoadsWithNeverUsed(t *testing.T) {
 		t.Fatal(err)
 	}
 	all, err := p.ListAll()
-	if err != nil || len(all) != 1 || !all[0].LastUsed.IsZero() || all[0].Job != "a" || all[0].Name != "x" || all[0].Values["ENV"] != "1" {
+	if err != nil || len(all) != 1 || all["a"]["x"]["ENV"] != "1" {
 		t.Fatalf("got %+v, %v", all, err)
 	}
 	lu, err := p.LastUsed([]string{"a"})
@@ -46,7 +46,7 @@ func TestPresetsMarkUsedOnlyNamedJobs(t *testing.T) {
 		t.Fatalf("got %v want %v", lu, want)
 	}
 	all, _ := p.ListAll()
-	if len(all) != 3 {
+	if len(all) != 2 || len(all["a"]) != 2 || len(all["b"]) != 1 {
 		t.Fatalf("entries lost: %+v", all)
 	}
 	raw, _ := os.ReadFile(p.Path)
@@ -67,8 +67,12 @@ func TestPresetsSaveKeepsLastUsed(t *testing.T) {
 	}
 	mustSave(t, p, "x", map[string]map[string]string{"a": {"E": "2"}})
 	all, _ := p.ListAll()
-	if len(all) != 1 || all[0].Values["E"] != "2" || !all[0].LastUsed.Equal(t0) {
+	if len(all) != 1 || all["a"]["x"]["E"] != "2" {
 		t.Fatalf("got %+v", all)
+	}
+	lu, _ := p.LastUsed([]string{"a"})
+	if !lu["a"]["x"].Equal(t0) {
+		t.Fatalf("last_used lost: %v", lu)
 	}
 }
 
@@ -79,9 +83,12 @@ func TestPresetsListAllEveryJob(t *testing.T) {
 	if err != nil || len(all) != 2 {
 		t.Fatalf("got %+v, %v", all, err)
 	}
-	all[0].Values["E"] = "mutated"
+	if all["a"]["x"]["E"] != "1" || all["b"]["x"]["E"] != "2" {
+		t.Fatalf("got %+v", all)
+	}
+	all["a"]["x"]["E"] = "mutated"
 	again, _ := p.ListAll()
-	if again[0].Values["E"] == "mutated" {
+	if again["a"]["x"]["E"] == "mutated" {
 		t.Fatal("ListAll must return copies")
 	}
 }
