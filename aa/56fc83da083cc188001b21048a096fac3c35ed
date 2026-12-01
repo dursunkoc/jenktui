@@ -1,0 +1,29 @@
+internal/ui/palette/palette.go
+  s_6dbbbc5ea0a41b::t_5fda46e6858848 3-4,8-9,42-47,59-62,65-69,77-78,99-100,108-112,114-115,139-141,160-172,205-211,229-231
+internal/ui/palette/palette_test.go
+  s_6dbbbc5ea0a41b::t_5fda46e6858848 28,48-52,97,203-273
+e2e_presets_test.go
+  s_6dbbbc5ea0a41b::t_71624a0e692840 254-279
+docs/ui-contract.md
+  s_6dbbbc5ea0a41b::t_3f057ccb4f377e 58
+main.go
+  s_6dbbbc5ea0a41b::t_71624a0e692840 345-358
+README.md
+  s_6dbbbc5ea0a41b::t_3f057ccb4f377e 24,165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "aa56fc83da083cc188001b21048a096fac3c35ed",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
