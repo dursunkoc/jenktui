@@ -117,7 +117,7 @@ This reverses "abort and rerun" being out of v1 (see HANDOFF, settled decisions)
 
 ### Parameter presets
 - [x] Named sets of parameter values, saved per job and applied from a preset step in the Trigger flow (moved from Later). A name spans jobs, passwords are never saved, `s` saves from the summary and `d` deletes. Spec: [docs/spec-presets.md](docs/spec-presets.md); plan: [docs/plan-presets.md](docs/plan-presets.md). Implemented and tested against the fake Jenkins; released in `v0.4.0`.
-- [ ] Real-Jenkins check of presets: save, apply to one job and to a folder, a choice that no longer exists, and a job with a password parameter; and for the usability work: the preview against a real job's defaults and choices, a trigger from the Jump and from the Presets screen, and rename.
+- [ ] Real-Jenkins check of presets: save, apply to one job and to a folder, a choice that no longer exists, and a job with a password parameter; and for the usability work: the preview against a real job's defaults and choices, a trigger from the Jump and from the Presets screen, and rename; and for the Presets tree: `t` on a preset row (several jobs together), `e` on a job row, and `d`/`r` per row kind.
 - [x] Preset usability and the Presets screen: preview, start on the last used preset, number keys, rename, pre-filled save prompt, presets in the Jump, and a Presets screen from the Menu. Spec: [docs/spec-presets-usability.md](docs/spec-presets-usability.md). Implemented and tested against the fake Jenkins on `feature/presets-usability`; ships as `v0.5.0` when the owner asks for a release.
 
 ### Needs a decision
