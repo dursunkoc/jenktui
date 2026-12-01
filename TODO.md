@@ -4,7 +4,7 @@ Work left for jenktui v1, then known gaps and ideas for later. Tick items off as
 
 ## Release status
 
-`v0.4.0` is the current release (Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications) (six archives plus `checksums.txt`), CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
+`v0.5.0` is the current release (preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications) (six archives plus `checksums.txt`), CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
 
 - [x] Push, and CI green on every commit pushed so far.
 - [x] Release setup: `jenktui --version`, `.goreleaser.yaml`, `.github/workflows/release.yml`; the first release ran successfully.
@@ -118,7 +118,7 @@ This reverses "abort and rerun" being out of v1 (see HANDOFF, settled decisions)
 ### Parameter presets
 - [x] Named sets of parameter values, saved per job and applied from a preset step in the Trigger flow (moved from Later). A name spans jobs, passwords are never saved, `s` saves from the summary and `d` deletes. Spec: [docs/spec-presets.md](docs/spec-presets.md); plan: [docs/plan-presets.md](docs/plan-presets.md). Implemented and tested against the fake Jenkins; released in `v0.4.0`.
 - [ ] Real-Jenkins check of presets: save, apply to one job and to a folder, a choice that no longer exists, and a job with a password parameter; and for the usability work: the preview against a real job's defaults and choices, a trigger from the Jump and from the Presets screen, and rename; and for the Presets tree: `t` on a preset row (several jobs together), `e` on a job row, and `d`/`r` per row kind.
-- [x] Preset usability and the Presets screen: preview, start on the last used preset, number keys, rename, pre-filled save prompt, presets in the Jump, and a Presets screen from the Menu. Spec: [docs/spec-presets-usability.md](docs/spec-presets-usability.md). Implemented and tested against the fake Jenkins on `feature/presets-usability`; ships as `v0.5.0` when the owner asks for a release.
+- [x] Preset usability and the Presets screen: preview, start on the last used preset, number keys, rename, pre-filled save prompt, presets in the Jump, and a Presets screen from the Menu. Spec: [docs/spec-presets-usability.md](docs/spec-presets-usability.md). Implemented and tested against the fake Jenkins; released in `v0.5.0`.
 
 ### Needs a decision
 - [ ] Reading the API token from an environment variable or a command (`token_command = "op read …"`, `pass jenkins`), so jenktui still stores nothing but no one has to paste the token on every start. This touches the "credentials are never stored" decision; the owner decides.
