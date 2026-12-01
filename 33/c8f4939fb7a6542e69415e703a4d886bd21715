@@ -1,0 +1,47 @@
+internal/ui/entry/entry.go
+  s_6dbbbc5ea0a41b::t_da9400f74db2ab 27
+internal/ui/entry/menu.go
+  s_6dbbbc5ea0a41b::t_da9400f74db2ab 13,28,82-83
+docs/ui-contract.md
+  s_6dbbbc5ea0a41b::t_0bca1eb47aa272 60
+  s_6dbbbc5ea0a41b::t_7225a21eeb9172 144-145
+main.go
+  s_6dbbbc5ea0a41b::t_f135a17e54ea59 24,317-345
+e2e_presets_screen_test.go
+  s_6dbbbc5ea0a41b::t_07d573990a9c09 116
+  s_6dbbbc5ea0a41b::t_c82421a349a84e 1-115,117-173
+e2e_test.go
+  s_6dbbbc5ea0a41b::t_ed5d3934952117 160,169
+  s_6dbbbc5ea0a41b::t_7a57e3ce4fa350 209
+internal/ui/presets/presets.go
+  s_6dbbbc5ea0a41b::t_bff3b13e9ec3bf 481
+  s_6dbbbc5ea0a41b::t_b6a23f636d8152 1-107,110-480,482-596,598-599,601-622,624-665
+  s_6dbbbc5ea0a41b::t_891610f4cd7c28 108-109,597,600,623
+docs/HANDOFF.md
+  s_6dbbbc5ea0a41b::t_7225a21eeb9172 30
+internal/ui/entry/entry_test.go
+  s_6dbbbc5ea0a41b::t_da9400f74db2ab 318,328-329
+  s_6dbbbc5ea0a41b::t_e557619988aa86 330-332
+README.md
+  s_6dbbbc5ea0a41b::t_7225a21eeb9172 26,132,138,173
+internal/ui/presets/presets_test.go
+  s_6dbbbc5ea0a41b::t_fb8eec1aeb80ad 307,323-324,331,336-337
+  s_6dbbbc5ea0a41b::t_f6b5db0b360cea 1-306,308-318,320-322,325-330,332-335,338-391
+  s_6dbbbc5ea0a41b::t_a83acfc8ba3a0d 319
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "33c8f4939fb7a6542e69415e703a4d886bd21715",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
