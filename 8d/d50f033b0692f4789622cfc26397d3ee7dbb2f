@@ -1,0 +1,21 @@
+TODO.md
+  s_6dbbbc5ea0a41b::t_92a4e0eafe7dec 120-121
+docs/spec-presets-usability.md
+  s_6dbbbc5ea0a41b::t_9bdf329f3ea54d 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8dd50f033b0692f4789622cfc26397d3ee7dbb2f",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
