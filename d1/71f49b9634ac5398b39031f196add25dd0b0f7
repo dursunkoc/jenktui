@@ -1,0 +1,31 @@
+internal/version/version_test.go
+  s_6dbbbc5ea0a41b::t_0f93d20399648f 39-47
+README.md
+  s_6dbbbc5ea0a41b::t_0f93d20399648f 94
+internal/ui/core/core_test.go
+  s_6dbbbc5ea0a41b::t_0f93d20399648f 466-488
+internal/ui/core/router.go
+  s_6dbbbc5ea0a41b::t_8a4654e40e02a5 23,216-229
+main.go
+  s_6dbbbc5ea0a41b::t_8a4654e40e02a5 64-66
+internal/version/version.go
+  s_6dbbbc5ea0a41b::t_8a4654e40e02a5 26-27,33-40,42-59,85
+docs/ui-contract.md
+  s_6dbbbc5ea0a41b::t_0f93d20399648f 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d171f49b9634ac5398b39031f196add25dd0b0f7",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
