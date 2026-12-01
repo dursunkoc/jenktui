@@ -1,0 +1,19 @@
+internal/config/presets.go
+  s_6dbbbc5ea0a41b::t_ebebc30a07b9f6 78-88,91,105,157,204,214,240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d3aa6e7b26c9e9baad1ff1b328527a7f651de7e0",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
