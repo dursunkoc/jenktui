@@ -1,0 +1,30 @@
+internal/config/presets_usage_test.go
+  s_6dbbbc5ea0a41b::t_7268c4003de783 1-136
+internal/ui/trigger/presets.go
+  s_6dbbbc5ea0a41b::t_5eea8caf2c78b4 8,13
+  s_6dbbbc5ea0a41b::t_9fc70d73567583 30-41,44-45
+  s_6dbbbc5ea0a41b::t_4891682c59207c 46
+internal/config/presets.go
+  s_6dbbbc5ea0a41b::t_2aa47cff36619d 9,24-42,128-132,176-271
+internal/ui/trigger/presets_test.go
+  s_6dbbbc5ea0a41b::t_7da61a331687dc 8,11,15-58
+  s_6dbbbc5ea0a41b::t_a87afb9169b4af 77-83
+  s_6dbbbc5ea0a41b::t_8f385254778219 70-76
+  s_6dbbbc5ea0a41b::t_10aaba01a2d1ca 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7c00c633ad751a83c073d695818d264d72d9869b",
+  "prompts": {},
+  "sessions": {
+    "s_6dbbbc5ea0a41b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c11162db-7086-4fc6-abef-746521bdddc0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
