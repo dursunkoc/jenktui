@@ -140,7 +140,7 @@ With `token_command` set, jenktui runs the command at start-up, keeps its output
 
 The command runs with the terminal handed over to it, so a tool that asks for a passphrase, a PIN or an unlock (`op`, `bw`, `gpg` behind `pass`, a locked keyring) can prompt you as it does in a shell. Its standard output is the token; its standard error is your terminal. The screen leaves jenktui while it runs and comes back when it ends (a brief flicker for a command that prompts nothing). It may run for 2 minutes; then it is killed and counts as failed. `Ctrl+C` goes to the command, as in a shell; when that ends it, jenktui quits as it does everywhere else. The command inherits jenktui's environment unchanged.
 
-The output must be one line, at most 64 KiB, not counting the line break after it (jenktui stops collecting just past that size). A leading byte-order mark, trailing line breaks and surrounding spaces and tabs are removed. These are the failures, as the login screen shows them:
+The output must be one line, at most 64 KiB, not counting the line break after it (jenktui stops collecting just past that size). A leading byte-order mark, all trailing line breaks (blank lines at the end are ignored) and surrounding spaces and tabs are removed. These are the failures, as the login screen shows them:
 
 | Message | Cause |
 |---|---|

@@ -96,12 +96,13 @@ Set-Secret -Name jenkins
 - The child inherits jenktui's environment unchanged. jenktui adds no variables and never puts the token in any environment.
 - **Time limit: 2 minutes**, generous enough for a user typing a passphrase. When it runs out the command is killed (on Windows, its process tree) and treated as failed.
 - `Ctrl+C` while the command runs quits jenktui, as `Ctrl+C` does everywhere else. The terminal is handed to the command, so the interrupt reaches it first; when the command ends on an interrupt (Unix: killed by `SIGINT` or exit status 130; Windows: exit status `0xC000013A`), jenktui quits (`tokencmd.Interrupted`, `entry.TokenInterrupted`).
+- The process-tree kill on timeout is Windows only. On Unix only the started process is killed; a grandchild that outlives it is not, and jenktui stops waiting for its output after 2 seconds.
 
 ### Reading the output
 
 - The token may be up to 64 KiB, not counting the line terminators after it; more is a failure (`token_command printed too much`). The capture stops growing at 64 KiB + 3 bytes (room for a final `\r\n` and one byte to notice an overlong token) while the command runs.
 - A leading UTF-8 byte-order mark (some PowerShell set-ups write one) is removed.
-- Trailing `\r\n` or `\n`, and surrounding spaces and tabs, are removed.
+- All trailing `\r` and `\n` characters, and surrounding spaces and tabs, are removed. This is lenient on purpose: blank lines at the end (`tok\n\n`) are ignored, not a "more than one line" failure.
 - The result must be one line: a remaining `\n` or `\r` is a failure (`token_command printed more than one line`).
 - Output with NUL bytes is a failure (`token_command output is not plain text; is it UTF-16?`): Windows PowerShell 5.1 can write UTF-16 when redirected, and the hint tells the user to set the encoding or use `pwsh`.
 - Empty output is a failure (`token_command printed nothing`).
