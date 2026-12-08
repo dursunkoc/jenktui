@@ -35,7 +35,7 @@
 - **Open and copy**: `o` opens the highlighted job or build in the browser, `y` copies its URL.
 - **Light and dark terminals, and `NO_COLOR`**: colours adapt to the terminal background. With `NO_COLOR=1` no colours are used; bold and reverse video are kept, and statuses always carry a label or a glyph (`✕ ◐ ● ○ ◌`).
 - **Branch Filter**: one global list of globs that limits which Multibranch branches are shown.
-- **Safe by default**: credentials are never stored, and TLS is verified strictly.
+- **Safe by default**: jenktui never stores credentials (it can read the token from a command you choose, into memory only), and TLS is verified strictly.
 
 ## Screenshots
 
@@ -97,7 +97,7 @@ or build from a checkout with `go build -o jenktui .`. `jenktui --version` print
 ## Quick start
 
 1. Run `jenktui`. On first run, if there is no config file, it asks for your Jenkins URL and an optional parent job and writes `config.toml` for you.
-2. Log in with your Jenkins username and a password or an API token (an API token is recommended). Credentials are asked on every start and kept in memory only.
+2. Log in with your Jenkins username and a password or an API token (an API token is recommended). Credentials are asked on every start and kept in memory only, unless you set `token_command` (see [Logging in without typing the token](#logging-in-without-typing-the-token)).
 3. Choose **Collections**, press `N`, name the folder, then press `e` to tick its jobs in the picker with `Space` (`/` filters) and `Enter` to save.
 4. `→` opens a folder in place and `Enter` goes into it. With the cursor on a job or folder, press `t` to trigger and `m` to open its Run Monitor.
 
@@ -117,7 +117,10 @@ username = "me"            # optional; prefills the login screen; "Remember me" 
 insecure_skip_verify = false
 branch_filter = ["main", "release/*"]   # optional; globs for Multibranch branch names
 notify = "failures"      # "failures" (default), "all" or "off": bell and desktop notification when a build you watched finishes
+# token_command = ["secret-tool", "lookup", "service", "jenkins"]   # optional; a command that prints the API token
 ```
+
+`token_command` is optional. It names a command that prints your password or API token, so jenktui can log in without asking for it. It is a string (run through the shell: `/bin/sh -c` on macOS and Linux, `cmd.exe /d /s /c` on Windows) or an array (the program and its arguments, run directly, no shell). The array form is the portable one and the one to use: the quoting is the same everywhere. A blank string, an array whose first item is blank, or any other type is a configuration error. See below for how it works.
 
 Presets are stored in `~/.config/jenktui/presets.toml`, beside `collections.toml`, and written by the app; a password is never written to it.
 
@@ -125,7 +128,76 @@ Collections are stored in `~/.config/jenktui/collections.toml` and managed by th
 
 **Notifications.** While a Run Monitor is on screen and a build it saw queued or running finishes, it rings the terminal bell and sends a desktop notification (`FAILED api/deploy #57`): for failed and unstable builds with `notify = "failures"`, for every finished build with `"all"`, never with `"off"`. Builds that were already finished when the monitor first loaded do not notify. In iTerm2, Ghostty, WezTerm and kitty (outside tmux) the terminal posts the notification itself, so clicking it brings the terminal forward; elsewhere it comes from `osascript` on macOS (whose click opens Script Editor; macOS gives such notifications Script Editor's icon) and from `notify-send` with jenktui's icon on Linux. Nothing is installed and no admin rights are needed. **Back to the failure:** when a failed or unstable build notifies while the terminal window is in the background, switching back to it (or clicking a terminal notification) opens that build's failed stage log at its end in the Run Monitor (the whole log when it has no stages). `!` does the same by hand for the last failure that notified, also one you watched happen. The jump happens once, not while you have a log, a question or the test report open, and is forgotten when you leave the monitor. It needs a terminal that reports focus; without that, use `!`. **Limit:** only the monitor on show polls, so nothing fires while you are in another screen (the Collections list, the catalog); jenktui is meant to stay open on the monitor in a tmux pane or a background window.
 
-**Security.** Your password or API token is never stored: it is asked on every start and lives in memory only, as a note at the bottom of the login screen says. Only the username can be saved: tick **Remember me** on the login screen and, after a successful login, it is written to `username` in `config.toml`. Once a username is in the config the box is ticked and locked; delete the `username` line to forget it. TLS is verified strictly. For an internal CA, set `ca_cert`; `insecure_skip_verify` is a last resort.
+**Security.** jenktui never stores your password or API token: it lives in memory only, as a note at the bottom of the login screen says, and is asked on every start or read from `token_command` (a command you configure; see below). Output of that command is never shown or logged. Only the username can be saved: tick **Remember me** on the login screen and, after a successful login, it is written to `username` in `config.toml`. Once a username is in the config the box is ticked and locked; delete the `username` line to forget it. TLS is verified strictly. For an internal CA, set `ca_cert`; `insecure_skip_verify` is a last resort.
+
+### Logging in without typing the token
+
+With `token_command` set, jenktui runs the command at start-up, keeps its output in memory only (as it does a pasted token) and logs in without showing the login screen. The secret stays in the tool you chose (macOS Keychain, the Linux Secret Service, Windows SecretManagement, 1Password, Bitwarden, `pass`, ...): `config.toml` holds only the command, and jenktui never writes the token anywhere.
+
+- **With `username` and `token_command` both set**, the splash screen says `reading the token...`, runs the command and logs in. If it works, the menu opens (or the Run Monitor, with `jenktui <collection>`).
+- **With only `token_command`**, the login screen opens with the username field to fill in. Its token field shows `leave empty to use token_command`; press `Enter` on the empty field to run the command. A token you type is used as typed and the command is not run.
+- **If the command fails or Jenkins rejects its token**, the login screen opens with your username filled in and the reason shown. Press `Enter` on the empty token field to run the command again.
+
+The command runs with the terminal handed over to it, so a tool that asks for a passphrase, a PIN or an unlock (`op`, `bw`, `gpg` behind `pass`, a locked keyring) can prompt you as it does in a shell. Its standard output is the token; its standard error is your terminal. The screen leaves jenktui while it runs and comes back when it ends (a brief flicker for a command that prompts nothing). It may run for 2 minutes; then it is killed and counts as failed. `Ctrl+C` goes to the command, as in a shell; when that ends it, jenktui quits as it does everywhere else. The command inherits jenktui's environment unchanged.
+
+The output must be one line, at most 64 KiB, not counting the line break after it (jenktui stops collecting just past that size). A leading byte-order mark, all trailing line breaks (blank lines at the end are ignored) and surrounding spaces and tabs are removed. These are the failures, as the login screen shows them:
+
+| Message | Cause |
+|---|---|
+| `token_command failed: exit status 1` | The command exited with a non-zero status (or did not start; the message says why). |
+| `token_command timed out after 2m0s` | It ran longer than 2 minutes. |
+| `token_command printed nothing` | The output was empty. |
+| `token_command printed more than one line` | The output had a line break inside it. |
+| `token_command printed too much` | More than 64 KiB. |
+| `token_command output is not plain text; is it UTF-16?` | The output had NUL bytes. Windows PowerShell 5.1 can write UTF-16; set the output encoding or use `pwsh`. |
+| `The token from token_command was rejected.` | The command worked but Jenkins answered 401: the saved token is wrong or expired. |
+
+The command's output is never shown, logged or put in an error message, not even in part. jenktui runs the command only to log in, once per login attempt, and does not run it again when the token expires during a session.
+
+There is no `JENKTUI_TOKEN` environment variable, on purpose: a variable leaks into shell history, dotfiles and every child process. If you want one, write it into `token_command` yourself (`"printenv JENKINS_TOKEN"`), which makes it your explicit choice.
+
+**Examples**
+
+| Store | Platform | `token_command` |
+|---|---|---|
+| Keychain | macOS | `["security", "find-generic-password", "-s", "jenkins", "-a", "me", "-w"]` |
+| Secret Service (GNOME Keyring, KWallet) | Linux | `["secret-tool", "lookup", "service", "jenkins"]` |
+| Credential Manager via SecretManagement | Windows | `["pwsh", "-NoProfile", "-Command", "Get-Secret jenkins -AsPlainText"]` |
+| 1Password CLI | all | `["op", "read", "op://Work/Jenkins/token"]` |
+| Bitwarden CLI | all | `["bw", "get", "password", "jenkins"]` |
+| pass, gopass | macOS, Linux | `["pass", "show", "jenkins/token"]` |
+| An environment variable you set | macOS, Linux | `"printenv JENKINS_TOKEN"` |
+| An environment variable you set | Windows | `["pwsh", "-NoProfile", "-Command", "$env:JENKINS_TOKEN"]` |
+
+PowerShell is named in the array form (`powershell` instead of `pwsh` for Windows PowerShell 5.1).
+
+**Saving the token (once, by you).** jenktui never writes to any store: save the token once with the store's own tool, then `token_command` reads it back. Each step below asks for the token at a prompt, so it never lands in your shell history. Never put the token on the command line.
+
+- **macOS, Keychain** (built in). `-w` last, with no value, makes `security` prompt for the token; add `-U` to replace one:
+
+  ```sh
+  security add-generic-password -s jenkins -a <username> -w
+  ```
+
+  Read it back with `["security", "find-generic-password", "-s", "jenkins", "-a", "<username>", "-w"]`. The first read may show a Keychain dialog; "Always Allow" stops it. Remove it with `security delete-generic-password -s jenkins -a <username>`.
+- **Linux desktop, Secret Service** (GNOME Keyring, KWallet). `secret-tool` is in `libsecret-tools` on Debian and Ubuntu, `libsecret` on Fedora and Arch:
+
+  ```sh
+  secret-tool store --label="Jenkins token" service jenkins
+  ```
+
+  Read it back with `["secret-tool", "lookup", "service", "jenkins"]`. Remove it with `secret-tool clear service jenkins`.
+- **Linux without a desktop** (a server, WSL, a container) has no Secret Service. Use `pass` (`pass insert jenkins/token`, read back with `["pass", "show", "jenkins/token"]`) or a password-manager CLI.
+- **Windows, SecretManagement** (Microsoft's PowerShell modules). Windows has no built-in command that prints a saved secret: `cmdkey` saves one but cannot read it back. Once, in PowerShell:
+
+  ```powershell
+  Install-Module Microsoft.PowerShell.SecretManagement, Microsoft.PowerShell.SecretStore -Scope CurrentUser
+  Register-SecretVault -Name local -ModuleName Microsoft.PowerShell.SecretStore -DefaultVault
+  Set-Secret -Name jenkins
+  ```
+
+  `Set-Secret` prompts for the token. Read it back with `["pwsh", "-NoProfile", "-Command", "Get-Secret jenkins -AsPlainText"]`. The SecretStore vault asks for its own password by default; while it is locked, `Get-Secret` prompts for it in the terminal, which works because the command has the terminal. If you do not want that, run `Set-SecretStoreConfiguration -Authentication None`; the vault is then protected only by your Windows account. Remove the token with `Remove-Secret jenkins`.
+- **Any platform, a password manager**: 1Password (`op item create`, read with `op read`) or Bitwarden (`bw create item`, read with `bw get password`). Follow their own instructions to save the token.
 
 ## Usage
 
@@ -182,7 +254,7 @@ Limits which branches of Multibranch Projects are shown when browsing or picking
 
 **In:** job catalog, Collections as a tree of nested folders (create, edit, rename, move, copy, delete, reorder), triggering with parameters (common and per-job), a per-Collection Run Monitor with stages, logs, abort and rerun, Branch Filter.
 
-**Out for now:** multiple servers, credential storage. See [TODO.md](TODO.md) for remaining work and known gaps.
+**Out for now:** multiple servers, credential storage (jenktui itself writes none; `token_command` reads the token from the store you already use). See [TODO.md](TODO.md) for remaining work and known gaps.
 
 ## Documentation
 

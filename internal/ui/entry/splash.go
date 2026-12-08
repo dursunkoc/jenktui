@@ -36,6 +36,7 @@ const (
 	phaseChecking splashPhase = iota
 	phaseConfigErr
 	phaseUnreachable
+	phaseToken // token_command is running; then the login
 )
 
 type splashTick struct{}
@@ -110,7 +111,32 @@ func (s *Splash) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 	case checkResult:
 		s.result = &m
 		return s.advance()
+	case tokenInterrupted:
+		if s.phase != phaseToken {
+			return s, nil
+		}
+		return s, core.Cmd(core.Quit{})
+	case tokenResult:
+		if s.phase != phaseToken {
+			return s, nil
+		}
+		signing, failure := signInWithToken(m, s.sess.Config, s.sess.Config.Username)
+		if failure != nil {
+			return s.toLogin(failure, nil)
+		}
+		return s, signing
+	case loginResult:
+		if s.phase != phaseToken {
+			return s, nil
+		}
+		if m.err != nil {
+			return s.toLogin(nil, m.err)
+		}
+		return s, core.Cmd(core.Replace{Screen: openMenu(s.sess, s.deps, m)})
 	case tea.KeyMsg:
+		if s.phase == phaseToken {
+			return s, nil // the command has the terminal; nothing to skip
+		}
 		if s.phase != phaseChecking {
 			switch m.String() {
 			case "r":
@@ -147,9 +173,19 @@ func (s *Splash) advance() (core.Screen, tea.Cmd) {
 		s.phase, s.err = phaseUnreachable, r.err
 	default:
 		s.sess.Config = r.cfg
+		if strings.TrimSpace(r.cfg.Username) != "" && s.deps.usesTokenCommand(r.cfg) {
+			s.phase = phaseToken
+			return s, s.deps.ReadToken(r.cfg)
+		}
 		return s, core.Cmd(core.Replace{Screen: NewLogin(s.sess, s.deps)})
 	}
 	return s, nil
+}
+
+// toLogin opens the login screen after the token phase went wrong: cmdErr is
+// the command's failure, loginErr Jenkins's answer to the token.
+func (s *Splash) toLogin(cmdErr, loginErr error) (core.Screen, tea.Cmd) {
+	return s, core.Cmd(core.Replace{Screen: newLoginAfterToken(s.sess, s.deps, cmdErr, loginErr)})
 }
 
 func (s *Splash) View() string {
@@ -161,7 +197,11 @@ func (s *Splash) View() string {
 	case phaseUnreachable:
 		body = s.th.ErrorView(errTitle(s.err), s.err, errHint(s.err)+"\n\nPress r to retry, q to quit.")
 	default:
-		body = s.logoView() + "\n\n" + s.taglineView() + "\n\n" + s.th.MutedTxt.Render(spinner[s.frame%len(spinner)]+" checking configuration...")
+		status := " checking configuration..."
+		if s.phase == phaseToken {
+			status = " reading the token..."
+		}
+		body = s.logoView() + "\n\n" + s.taglineView() + "\n\n" + s.th.MutedTxt.Render(spinner[s.frame%len(spinner)]+status)
 	}
 	return lipgloss.Place(s.width, s.height, lipgloss.Center, lipgloss.Center, body)
 }

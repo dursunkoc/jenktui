@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/dursunkoc/jenktui/internal/branchfilter"
+	"github.com/dursunkoc/jenktui/internal/tokencmd"
 	toml "github.com/pelletier/go-toml/v2"
 )
 
@@ -30,6 +31,22 @@ type Config struct {
 	// notification for a finished build: NotifyFailures, NotifyAll or
 	// NotifyOff. Empty means NotifyFailures; read it through NotifyMode.
 	Notify string `toml:"notify,omitempty"`
+	// TokenCommand is a raw TOML value: a string (run through the shell) or
+	// an array of strings (argv, run directly). It is kept as read so Save
+	// writes the same form back. Validate checks it with tokencmd.Parse;
+	// read it through TokenCmd.
+	TokenCommand any `toml:"token_command,omitempty"`
+}
+
+// TokenCmd returns the parsed token_command, ready to run. ok is false when
+// token_command is unset. Validate (and so Load) has already checked it
+// through tokencmd.Parse, the one place that knows its rules.
+func (c *Config) TokenCmd() (cmd tokencmd.Cmd, ok bool) {
+	if c.TokenCommand == nil {
+		return tokencmd.Cmd{}, false
+	}
+	cmd, err := tokencmd.Parse(c.TokenCommand)
+	return cmd, err == nil
 }
 
 // Values of Config.Notify.
@@ -79,6 +96,11 @@ func (c *Config) Validate() error {
 	case "", NotifyFailures, NotifyAll, NotifyOff:
 	default:
 		return fmt.Errorf("notify %q must be %q, %q or %q", c.Notify, NotifyFailures, NotifyAll, NotifyOff)
+	}
+	if c.TokenCommand != nil {
+		if _, err := tokencmd.Parse(c.TokenCommand); err != nil {
+			return err
+		}
 	}
 	return nil
 }
