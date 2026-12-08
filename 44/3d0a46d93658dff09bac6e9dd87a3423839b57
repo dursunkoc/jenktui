@@ -1,0 +1,23 @@
+internal/config/tokencommand_test.go
+  s_53d43984b012ab::t_f5032da283cc17 1-83,88-96,99-116
+  s_53d43984b012ab::t_78f3f9afd97441 84-87,97-98
+internal/config/config.go
+  s_53d43984b012ab::t_5366413aedef7f 33-86
+  s_53d43984b012ab::t_3dcf009ccee93a 137-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "443d0a46d93658dff09bac6e9dd87a3423839b57",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
