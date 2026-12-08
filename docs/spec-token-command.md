@@ -1,6 +1,6 @@
 # Spec: Read the API token from a command (`token_command`)
 
-Status: agreed with the owner on 2026-12-08: `token_command` only, working on macOS, Linux and Windows alike. jenktui itself never writes the token anywhere, not even to the OS credential store (that option was discussed and left out; see Out of scope). Not implemented yet.
+Status: agreed with the owner on 2026-12-08: `token_command` only, working on macOS, Linux and Windows alike. jenktui itself never writes the token anywhere, not even to the OS credential store (that option was discussed and left out; see Out of scope). Status: implemented on branch `feature/token-command`, unreleased, not yet checked on real machines (see Manual check on each platform).
 
 ## Problem Statement
 
