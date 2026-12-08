@@ -1,0 +1,30 @@
+docs/ui-contract.md
+  s_53d43984b012ab::t_0c2e1e89b0c452 47-69
+TODO.md
+  s_53d43984b012ab::t_a03b2f1177e783 127,133
+docs/spec-token-command.md
+  s_53d43984b012ab::t_a03b2f1177e783 3
+GLOSSARY.md
+  s_53d43984b012ab::t_c8a385aadaf3d3 16-18
+README.md
+  s_53d43984b012ab::t_c8a385aadaf3d3 38,100,120,123-124,131-200,257
+docs/HANDOFF.md
+  s_53d43984b012ab::t_0c2e1e89b0c452 16,23,25-26,37,50,56
+  s_53d43984b012ab::t_a03b2f1177e783 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c70eed6c3e78b58f7fbdbf88e5611dcf7d4c8b3c",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
