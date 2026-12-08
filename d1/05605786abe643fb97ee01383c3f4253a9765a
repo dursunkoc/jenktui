@@ -1,0 +1,23 @@
+tokenread_test.go
+  s_53d43984b012ab::t_ec87b77e6e9fe7 43
+  s_53d43984b012ab::t_4bd82b93de9d93 6-7,10,35,42,44-55,57
+  s_53d43984b012ab::t_5aee355d07059a 1-5,8-9,11-34,36-41,56,58
+tokenread.go
+  s_53d43984b012ab::t_c2b287f0c2e083 7,22-25,30,34-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d105605786abe643fb97ee01383c3f4253a9765a",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
