@@ -1,0 +1,23 @@
+internal/ui/entry/splash.go
+  s_53d43984b012ab::t_ab3f4760359285 123-125,127,188
+internal/ui/entry/login.go
+  s_53d43984b012ab::t_ab3f4760359285 39-41,54-55,66-80,122-124,127,206,255
+internal/ui/entry/entry.go
+  s_53d43984b012ab::t_ab3f4760359285 64-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "76a91ab2becdb527010a0dcec4c523b69efae346",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
