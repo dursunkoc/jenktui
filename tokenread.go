@@ -35,6 +35,9 @@ func readToken(cfg config.Config) tea.Cmd {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return entry.TokenResult("", errors.New("token_command timed out after "+tokencmd.Timeout.String()))
 		}
+		if tokencmd.Interrupted(runErr) {
+			return entry.TokenInterrupted() // Ctrl+C reached the command: quit
+		}
 		if runErr != nil {
 			return entry.TokenResult("", errors.New("token_command failed: "+describeRunError(runErr)))
 		}

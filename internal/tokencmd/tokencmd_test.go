@@ -32,6 +32,8 @@ func TestHelperProcess(t *testing.T) {
 		n, _ := strconv.Atoi(args[1])
 		fmt.Print("SECRET-OUTPUT")
 		os.Exit(n)
+	case "interrupt":
+		interruptSelf()
 	case "flood":
 		n, _ := strconv.Atoi(args[1])
 		chunk := []byte(strings.Repeat("a", 1024))
@@ -201,6 +203,27 @@ func TestClean(t *testing.T) {
 		if err == nil || err.Error() != c.msg || got != "" {
 			t.Errorf("%s: got %q, %v; want %q", c.name, got, err, c.msg)
 		}
+	}
+}
+
+func TestInterruptIsTold(t *testing.T) {
+	_, err := run(t, helperArray("interrupt"), time.Minute)
+	if err == nil || !Interrupted(err) {
+		t.Fatalf("an interrupt exit must be Interrupted: %v", err)
+	}
+	_, err = run(t, helperArray("exit", "3"), time.Minute)
+	if Interrupted(err) {
+		t.Fatal("exit status 3 is not an interrupt")
+	}
+	if Interrupted(nil) {
+		t.Fatal("nil is not an interrupt")
+	}
+}
+
+func TestInterruptThroughTheShellIsTold(t *testing.T) {
+	_, err := run(t, helperLine("interrupt"), time.Minute)
+	if !Interrupted(err) {
+		t.Fatalf("got %v", err)
 	}
 }
 

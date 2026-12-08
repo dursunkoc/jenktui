@@ -111,6 +111,11 @@ func (s *Splash) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 	case checkResult:
 		s.result = &m
 		return s.advance()
+	case tokenInterrupted:
+		if s.phase != phaseToken {
+			return s, nil
+		}
+		return s, core.Cmd(core.Quit{})
 	case tokenResult:
 		if s.phase != phaseToken {
 			return s, nil

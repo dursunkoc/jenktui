@@ -98,6 +98,29 @@ func TestLoginNeverShowsATypedTokenInViewOrErrors(t *testing.T) {
 	}
 }
 
+// ---- Ctrl+C while the command runs ----
+
+func TestSplashQuitsWhenTheCommandIsInterrupted(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	s, _, _ := splashWithCommand(t, srv, Deps{ReadToken: fakeReadToken(tokenResult{}, &calls)})
+	_, cmd := s.Update(TokenInterrupted())
+	if _, ok := runCmd(cmd).(core.Quit); !ok {
+		t.Fatal("an interrupted command must quit the app from the splash")
+	}
+}
+
+func TestLoginQuitsWhenTheCommandIsInterrupted(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	l := commandLogin(t, srv, tokenResult{}, &calls)
+	enter(l)
+	_, cmd := l.Update(TokenInterrupted())
+	if _, ok := runCmd(cmd).(core.Quit); !ok {
+		t.Fatal("an interrupted command must quit the app from the login screen")
+	}
+}
+
 func TestLoginCommandFailureNeverShowsTheToken(t *testing.T) {
 	srv := jenkinstest.New(t)
 	calls := 0

@@ -91,6 +91,15 @@ func (o *Output) Bytes() []byte { return o.buf.Bytes() }
 // String returns what was captured.
 func (o *Output) String() string { return o.buf.String() }
 
+// Interrupted reports whether err, from running the command, says it ended on
+// an interrupt: the user's Ctrl+C reached it. On Unix that is death by SIGINT
+// or the shell's exit status 130; on Windows the exit status
+// STATUS_CONTROL_C_EXIT (0xC000013A).
+func Interrupted(err error) bool {
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && interrupted(exit)
+}
+
 // Clean applies the output rules and returns the token. Errors never
 // contain any of the output.
 func Clean(out []byte) (string, error) {
