@@ -1,0 +1,34 @@
+docs/spec-token-command.md
+  s_53d43984b012ab::t_7a554505b49d35 98,102
+  s_53d43984b012ab::t_1d0414dd245a3d 114
+docs/ui-contract.md
+  s_53d43984b012ab::t_7a554505b49d35 58
+  s_53d43984b012ab::t_1d0414dd245a3d 49
+GLOSSARY.md
+  s_53d43984b012ab::t_7a554505b49d35 17
+internal/ui/entry/splash.go
+  s_53d43984b012ab::t_1d0414dd245a3d 209
+docs/HANDOFF.md
+  s_53d43984b012ab::t_1d0414dd245a3d 37
+README.md
+  s_53d43984b012ab::t_7a554505b49d35 141,143
+  s_53d43984b012ab::t_1d0414dd245a3d 137
+internal/ui/entry/entry_test.go
+  s_53d43984b012ab::t_6983ecf5287ea2 645
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5bdc4e10789e6bf4b76870efc118b0c9c1d6a8ca",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
