@@ -36,6 +36,9 @@ type Login struct {
 	// viaCommand: the login in flight (or the error shown) used the token
 	// from token_command, so a 401 gets the rejected-token hint.
 	viaCommand bool
+	// useCommand: token_command can be run, so an empty token field means
+	// "use it". Decided once, when the screen is built.
+	useCommand bool
 }
 
 // NewLogin returns the login screen, username prefilled from config.
@@ -48,13 +51,29 @@ func NewLogin(sess *core.Session, deps Deps) *Login {
 	t.Prompt, t.CharLimit, t.Width = "", 256, 40
 	t.EchoMode, t.EchoCharacter = textinput.EchoPassword, '•'
 	l := &Login{sess: sess, deps: deps, th: core.NewTheme(), user: u, token: t}
-	if l.deps.usesTokenCommand(sess.Config) {
+	l.useCommand = deps.usesTokenCommand(sess.Config)
+	if l.useCommand {
 		l.token.Placeholder = "leave empty to use token_command"
 	}
 	l.locked = strings.TrimSpace(sess.Config.Username) != ""
 	l.remember = l.locked
 	if u.Value() != "" {
 		l.setFocus(1)
+	}
+	return l
+}
+
+// newLoginAfterToken returns the login screen that follows a failed token
+// phase on the splash: cmdErr is the command's failure, shown as the warning
+// line; loginErr is Jenkins's answer to the token, shown in the error box
+// with the rejected-token hint.
+func newLoginAfterToken(sess *core.Session, deps Deps, cmdErr, loginErr error) *Login {
+	l := NewLogin(sess, deps)
+	if cmdErr != nil {
+		l.msg = cmdErr.Error()
+	}
+	if loginErr != nil {
+		l.err, l.viaCommand = loginErr, true
 	}
 	return l
 }
@@ -100,12 +119,12 @@ func (l *Login) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 		if !l.busy {
 			return l, nil
 		}
-		if m.err != nil {
-			l.busy, l.msg = false, m.err.Error()
+		signing, failure := signInWithToken(m, l.sess.Config, strings.TrimSpace(l.user.Value()))
+		if failure != nil {
+			l.busy, l.msg = false, failure.Error()
 			return l, nil
 		}
-		cfg, user, tok := l.sess.Config, strings.TrimSpace(l.user.Value()), m.token
-		return l, func() tea.Msg { return signIn(cfg, user, tok) }
+		return l, signing
 	case loginResult:
 		l.busy = false
 		if m.err != nil {
@@ -184,7 +203,7 @@ func (l *Login) submit() (core.Screen, tea.Cmd) {
 		l.msg = "username is required"
 		l.setFocus(0)
 		return l, nil
-	case tok == "" && l.deps.usesTokenCommand(l.sess.Config):
+	case tok == "" && l.useCommand:
 		l.msg, l.busy, l.viaCommand = "", true, true
 		return l, l.deps.ReadToken(l.sess.Config)
 	case tok == "":
@@ -233,7 +252,7 @@ func (l *Login) View() string {
 	lines = append(lines, "",
 		lipgloss.NewStyle().Foreground(l.th.Border).Render(strings.Repeat("─", w)),
 		l.th.MutedTxt.Width(w).Render(memoryNote))
-	if l.deps.usesTokenCommand(l.sess.Config) {
+	if l.useCommand {
 		lines = append(lines, l.th.MutedTxt.Width(w).Render(commandNote))
 	}
 	body := l.th.Box.Render(strings.Join(lines, "\n"))

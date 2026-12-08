@@ -61,7 +61,20 @@ func TokenInterrupted() tea.Msg { return tokenInterrupted{} }
 // it with the cleaned token or the failure.
 func TokenResult(token string, err error) tea.Msg { return tokenResult{token: token, err: err} }
 
-// usesTokenCommand reports whether the command can be run for cfg.
+// signInWithToken is what both screens do with a tokenResult: a failed
+// command is returned as failure (the reason to show); otherwise signing is
+// the command that signs in with the token and yields a loginResult.
+func signInWithToken(m tokenResult, cfg config.Config, user string) (signing tea.Cmd, failure error) {
+	if m.err != nil {
+		return nil, m.err
+	}
+	tok := m.token
+	return func() tea.Msg { return signIn(cfg, user, tok) }, nil
+}
+
+// usesTokenCommand reports whether the command can be run for cfg: it is
+// the one place the rule "ReadToken == nil turns it off" lives. The screens
+// call it once, where they decide.
 func (d Deps) usesTokenCommand(cfg config.Config) bool {
 	if d.ReadToken == nil {
 		return false

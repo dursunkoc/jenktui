@@ -120,11 +120,11 @@ func (s *Splash) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 		if s.phase != phaseToken {
 			return s, nil
 		}
-		if m.err != nil {
-			return s.toLogin(m.err, nil)
+		signing, failure := signInWithToken(m, s.sess.Config, s.sess.Config.Username)
+		if failure != nil {
+			return s.toLogin(failure, nil)
 		}
-		cfg, tok := s.sess.Config, m.token
-		return s, func() tea.Msg { return signIn(cfg, cfg.Username, tok) }
+		return s, signing
 	case loginResult:
 		if s.phase != phaseToken {
 			return s, nil
@@ -185,14 +185,7 @@ func (s *Splash) advance() (core.Screen, tea.Cmd) {
 // toLogin opens the login screen after the token phase went wrong: cmdErr is
 // the command's failure, loginErr Jenkins's answer to the token.
 func (s *Splash) toLogin(cmdErr, loginErr error) (core.Screen, tea.Cmd) {
-	l := NewLogin(s.sess, s.deps)
-	if cmdErr != nil {
-		l.msg = cmdErr.Error()
-	}
-	if loginErr != nil {
-		l.err, l.viaCommand = loginErr, true
-	}
-	return s, core.Cmd(core.Replace{Screen: l})
+	return s, core.Cmd(core.Replace{Screen: newLoginAfterToken(s.sess, s.deps, cmdErr, loginErr)})
 }
 
 func (s *Splash) View() string {
