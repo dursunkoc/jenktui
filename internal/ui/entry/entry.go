@@ -66,7 +66,7 @@ func (d Deps) usesTokenCommand(cfg config.Config) bool {
 	if d.ReadToken == nil {
 		return false
 	}
-	_, _, ok := cfg.TokenCommandSpec()
+	_, ok := cfg.TokenCmd()
 	return ok
 }
 

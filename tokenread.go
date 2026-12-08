@@ -19,14 +19,9 @@ var execProcess = tea.ExecProcess
 // handed over, within tokencmd.Timeout, and yields the cleaned token or the
 // reason it failed. No error text here contains the command's output.
 func readToken(cfg config.Config) tea.Cmd {
-	argv, shell, _ := cfg.TokenCommandSpec()
-	var raw any = shell
-	if argv != nil {
-		raw = argv
-	}
-	spec, err := tokencmd.Parse(raw)
-	if err != nil {
-		return func() tea.Msg { return entry.TokenResult("", err) }
+	spec, ok := cfg.TokenCmd()
+	if !ok {
+		return func() tea.Msg { return entry.TokenResult("", errors.New("token_command is not set")) }
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), tokencmd.Timeout)
 	cmd, out := spec.Exec(ctx)

@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/dursunkoc/jenktui/internal/tokencmd"
 )
 
 func loadTOML(t *testing.T, body string) (*Config, error) {
@@ -22,9 +24,10 @@ func TestTokenCommandString(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	argv, shell, ok := c.TokenCommandSpec()
-	if !ok || argv != nil || shell != "printenv JENKINS_TOKEN" {
-		t.Fatalf("got %v %q %v", argv, shell, ok)
+	want, _ := tokencmd.Parse("printenv JENKINS_TOKEN")
+	got, ok := c.TokenCmd()
+	if !ok || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v %v", got, ok)
 	}
 }
 
@@ -33,9 +36,10 @@ func TestTokenCommandArray(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	argv, shell, ok := c.TokenCommandSpec()
-	if !ok || shell != "" || !reflect.DeepEqual(argv, []string{"op", "read", "op://Work/Jenkins/token"}) {
-		t.Fatalf("got %v %q %v", argv, shell, ok)
+	want, _ := tokencmd.Parse([]string{"op", "read", "op://Work/Jenkins/token"})
+	got, ok := c.TokenCmd()
+	if !ok || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v %v", got, ok)
 	}
 }
 
@@ -44,7 +48,7 @@ func TestTokenCommandUnset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, ok := c.TokenCommandSpec(); ok {
+	if _, ok := c.TokenCmd(); ok {
 		t.Fatal("unset token_command must report ok=false")
 	}
 }
@@ -67,6 +71,23 @@ func TestTokenCommandRejected(t *testing.T) {
 	_, err := loadTOML(t, "token_command = 5\n")
 	if err == nil || !strings.Contains(err.Error(), "token_command must be a string or an array of strings") {
 		t.Fatalf("error text: %v", err)
+	}
+}
+
+func TestTokenCommandErrorTextsComeFromTokencmd(t *testing.T) {
+	blank := "token_command must not be blank"
+	shape := "token_command must be a string or an array of strings"
+	for body, want := range map[string]string{
+		"token_command = \"  \"\n":         blank,
+		"token_command = []\n":             blank,
+		"token_command = [\" \", \"x\"]\n": blank,
+		"token_command = [\"a\", 1]\n":     shape,
+		"token_command = 5\n":              shape,
+	} {
+		_, err := loadTOML(t, body)
+		if err == nil || !strings.HasSuffix(err.Error(), want) {
+			t.Errorf("%q: got %v, want suffix %q", body, err, want)
+		}
 	}
 }
 
