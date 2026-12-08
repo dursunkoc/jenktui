@@ -1,0 +1,21 @@
+README.md
+  s_53d43984b012ab::t_97a1be906d7caf 143
+docs/spec-token-command.md
+  s_53d43984b012ab::t_30dc55b19f05a4 99,105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2765fc4220078279c07b69d6bd58c65d60f19f49",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
