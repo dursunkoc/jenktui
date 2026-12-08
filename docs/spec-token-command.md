@@ -99,7 +99,7 @@ Set-Secret -Name jenkins
 
 ### Reading the output
 
-- Output is read up to 64 KiB; more is a failure (`token_command printed too much`). The capture stops growing at 64 KiB + 1 byte while the command runs.
+- The token may be up to 64 KiB, not counting the line terminators after it; more is a failure (`token_command printed too much`). The capture stops growing at 64 KiB + 3 bytes (room for a final `\r\n` and one byte to notice an overlong token) while the command runs.
 - A leading UTF-8 byte-order mark (some PowerShell set-ups write one) is removed.
 - Trailing `\r\n` or `\n`, and surrounding spaces and tabs, are removed.
 - The result must be one line: a remaining `\n` or `\r` is a failure (`token_command printed more than one line`).

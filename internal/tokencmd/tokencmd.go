@@ -15,8 +15,13 @@ import (
 // build the context with it; tests pass a shorter one to Exec.
 const Timeout = 2 * time.Minute
 
-// MaxOutput is the most standard output that is accepted.
+// MaxOutput is the longest token that is accepted, not counting the line
+// terminators after it.
 const MaxOutput = 64 * 1024
+
+// captureLimit is how much standard output is kept: the token at the cap,
+// a "\r\n" after it, and one byte more so that a longer token is noticed.
+const captureLimit = MaxOutput + 3
 
 var errType = errors.New("token_command must be a string or an array of strings")
 var errBlank = errors.New("token_command must not be blank")
@@ -60,7 +65,7 @@ func fromArray(argv []string) (Cmd, error) {
 }
 
 // Exec builds the command for the platform. Only standard output is
-// captured, into the returned Output (capped at MaxOutput+1 bytes); standard input and error are left nil
+// captured, into the returned Output (capped at captureLimit bytes); standard input and error are left nil
 // so tea.ExecProcess gives them the terminal. The environment is inherited.
 // ctx bounds the run: callers pass context.WithTimeout(ctx, Timeout).
 func (c Cmd) Exec(ctx context.Context) (*exec.Cmd, *Output) {
@@ -72,14 +77,15 @@ func (c Cmd) Exec(ctx context.Context) (*exec.Cmd, *Output) {
 	return cmd, out
 }
 
-// Output collects standard output and stops growing past MaxOutput+1 bytes:
-// one byte over the cap is enough for Clean to report "printed too much".
+// Output collects standard output and stops growing past captureLimit bytes:
+// enough for a token of MaxOutput bytes and its "\r\n", plus one byte, so
+// Clean can report "printed too much".
 // Writes beyond the cap are discarded but reported as written, so the child
 // is never blocked on a full pipe.
 type Output struct{ buf bytes.Buffer }
 
 func (o *Output) Write(p []byte) (int, error) {
-	if room := MaxOutput + 1 - o.buf.Len(); room > 0 {
+	if room := captureLimit - o.buf.Len(); room > 0 {
 		o.buf.Write(p[:min(room, len(p))])
 	}
 	return len(p), nil
@@ -103,7 +109,8 @@ func Interrupted(err error) bool {
 // Clean applies the output rules and returns the token. Errors never
 // contain any of the output.
 func Clean(out []byte) (string, error) {
-	if len(out) > MaxOutput {
+	// The cap counts the token, not the line terminators after it.
+	if len(bytes.TrimRight(out, "\r\n")) > MaxOutput {
 		return "", errors.New("token_command printed too much")
 	}
 	if bytes.IndexByte(out, 0) >= 0 {

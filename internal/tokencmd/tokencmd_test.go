@@ -174,6 +174,8 @@ func TestClean(t *testing.T) {
 		{"\xef\xbb\xbftok\r\n", "tok"},
 		{"  \ttok \t\n", "tok"},
 		{"a b", "a b"},
+		{"tok\n\n", "tok"},
+		{"tok\r\n\r\n\n", "tok"},
 	}
 	for _, c := range good {
 		got, err := Clean([]byte(c.in))
@@ -184,6 +186,11 @@ func TestClean(t *testing.T) {
 	big := []byte(strings.Repeat("a", 64*1024))
 	if got, err := Clean(big); err != nil || len(got) != 64*1024 {
 		t.Errorf("64 KiB exactly should pass: %v", err)
+	}
+	for _, term := range []string{"\n", "\r\n"} {
+		if got, err := Clean([]byte(string(big) + term)); err != nil || len(got) != 64*1024 {
+			t.Errorf("64 KiB plus %q should pass: %v", term, err)
+		}
 	}
 	bad := []struct {
 		name string
@@ -196,7 +203,8 @@ func TestClean(t *testing.T) {
 		{"two lines", []byte("secret1\nsecret2\n"), "token_command printed more than one line"},
 		{"bare CR", []byte("secret1\rsecret2"), "token_command printed more than one line"},
 		{"NUL", []byte("s\x00e\x00"), "token_command output is not plain text; is it UTF-16?"},
-		{"too big", append(big, 'a'), "token_command printed too much"},
+		{"too big", append(append([]byte(nil), big...), 'a'), "token_command printed too much"},
+		{"too big with CRLF", append(append([]byte(nil), big...), 'a', '\r', '\n'), "token_command printed too much"},
 	}
 	for _, c := range bad {
 		got, err := Clean(c.in)
@@ -237,8 +245,8 @@ func TestCapturedOutputStopsGrowingPastTheCap(t *testing.T) {
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("a large producer must not fail the run: %v", err)
 	}
-	if got := len(out.Bytes()); got != MaxOutput+1 {
-		t.Fatalf("captured %d bytes, want %d", got, MaxOutput+1)
+	if got := len(out.Bytes()); got != MaxOutput+3 {
+		t.Fatalf("captured %d bytes, want %d", got, MaxOutput+3)
 	}
 	if _, err := Clean(out.Bytes()); err == nil || err.Error() != "token_command printed too much" {
 		t.Fatalf("Clean: %v", err)
