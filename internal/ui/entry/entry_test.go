@@ -591,3 +591,216 @@ func TestRememberMeSaveFailureStillLogsIn(t *testing.T) {
 		t.Fatalf("notice = %q", m.notice)
 	}
 }
+
+// ---- token_command ----
+
+const fakeSecret = "tkn-SECRET-from-command"
+
+// fakeReadToken is a Deps.ReadToken that starts no process: it yields res
+// and counts its calls.
+func fakeReadToken(res tokenResult, calls *int) func(config.Config) tea.Cmd {
+	return func(config.Config) tea.Cmd {
+		*calls++
+		return func() tea.Msg { return res }
+	}
+}
+
+// splashWithCommand writes a config with username and token_command, runs
+// the splash's check and animation, and returns the splash with the command
+// it returned on advance.
+func splashWithCommand(t *testing.T, srv *jenkinstest.Server, deps Deps) (*Splash, *core.Session, tea.Cmd) {
+	t.Helper()
+	dir := t.TempDir()
+	writeCfg(t, dir, `jenkins_url = "`+srv.URL+`"`+"\nusername = \"me\"\ntoken_command = \"print-token\"\n")
+	deps.ConfigDir, deps.MinSplash = dir, tickInterval
+	sess := &core.Session{}
+	s := NewSplash(sess, deps)
+	s.Update(s.check())
+	_, cmd := s.Update(splashTick{})
+	return s, sess, cmd
+}
+
+// drive runs a command and feeds its message to the screen until a core
+// message (Replace) comes back.
+func drive(t *testing.T, s core.Screen, cmd tea.Cmd) tea.Msg {
+	t.Helper()
+	for i := 0; i < 5 && cmd != nil; i++ {
+		msg := runCmd(cmd)
+		if r, ok := msg.(core.Replace); ok {
+			return r
+		}
+		_, cmd = s.Update(msg)
+	}
+	return nil
+}
+
+func TestSplashReadsTokenAndLogsInToMenu(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	s, sess, cmd := splashWithCommand(t, srv, Deps{ReadToken: fakeReadToken(tokenResult{token: srv.Token()}, &calls)})
+	if s.phase != phaseToken || calls != 1 {
+		t.Fatalf("phase=%v calls=%d", s.phase, calls)
+	}
+	s.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	if v := ansi.Strip(s.View()); !strings.Contains(v, "Reading the token…") {
+		t.Fatalf("view:\n%s", v)
+	}
+	rep, ok := drive(t, s, cmd).(core.Replace)
+	if !ok {
+		t.Fatal("no Replace")
+	}
+	if _, ok := rep.Screen.(*Menu); !ok {
+		t.Fatalf("want Menu, got %T", rep.Screen)
+	}
+	if sess.Client == nil {
+		t.Fatal("no client")
+	}
+}
+
+// toLoginScreen drives the splash command chain and returns the Login it
+// ends on.
+func toLoginScreen(t *testing.T, s *Splash, cmd tea.Cmd) *Login {
+	t.Helper()
+	rep, ok := drive(t, s, cmd).(core.Replace)
+	if !ok {
+		t.Fatal("no Replace")
+	}
+	l, ok := rep.Screen.(*Login)
+	if !ok {
+		t.Fatalf("want Login, got %T", rep.Screen)
+	}
+	l.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	return l
+}
+
+func TestSplashCommandFailureOpensLoginWithTheReason(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	failure := tokenResult{err: errors.New("token_command failed: exit status 1")}
+	s, sess, cmd := splashWithCommand(t, srv, Deps{ReadToken: fakeReadToken(failure, &calls)})
+	l := toLoginScreen(t, s, cmd)
+	v := ansi.Strip(l.View())
+	if l.user.Value() != "me" || l.token.Value() != "" || !strings.Contains(v, "token_command failed: exit status 1") {
+		t.Fatalf("user=%q view:\n%s", l.user.Value(), v)
+	}
+	if sess.Client != nil {
+		t.Fatal("must not be logged in")
+	}
+}
+
+func TestSplashRejectedTokenOpensLoginWithTheHint(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	s, _, cmd := splashWithCommand(t, srv, Deps{ReadToken: fakeReadToken(tokenResult{token: fakeSecret}, &calls)})
+	l := toLoginScreen(t, s, cmd)
+	v := ansi.Strip(l.View())
+	if !strings.Contains(v, "Authentication failed") || !strings.Contains(v, rejectedPrefix) {
+		t.Fatalf("view:\n%s", v)
+	}
+	if strings.Contains(v, fakeSecret) {
+		t.Fatal("the token is on screen")
+	}
+}
+
+func TestSplashUnreachableDuringLoginShowsThatError(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	s, sess, cmd := splashWithCommand(t, srv, Deps{ReadToken: fakeReadToken(tokenResult{token: "t"}, &calls)})
+	sess.Config.JenkinsURL = "http://127.0.0.1:1"
+	l := toLoginScreen(t, s, cmd)
+	v := ansi.Strip(l.View())
+	if !strings.Contains(v, "Cannot reach Jenkins") || strings.Contains(v, rejectedPrefix) {
+		t.Fatalf("view:\n%s", v)
+	}
+}
+
+func TestSplashDoesNotRunTheCommandWithoutUsernameOrCommand(t *testing.T) {
+	srv := jenkinstest.New(t)
+	for name, body := range map[string]string{
+		"no username": "token_command = \"x\"\n",
+		"no command":  "username = \"me\"\n",
+	} {
+		dir := t.TempDir()
+		writeCfg(t, dir, `jenkins_url = "`+srv.URL+"\"\n"+body)
+		calls := 0
+		s := NewSplash(&core.Session{}, Deps{ConfigDir: dir, MinSplash: tickInterval, ReadToken: fakeReadToken(tokenResult{}, &calls)})
+		s.Update(s.check())
+		_, cmd := s.Update(splashTick{})
+		if rep, ok := runCmd(cmd).(core.Replace); !ok || calls != 0 {
+			t.Fatalf("%s: calls=%d", name, calls)
+		} else if _, ok := rep.Screen.(*Login); !ok {
+			t.Fatalf("%s: got %T", name, rep.Screen)
+		}
+	}
+}
+
+func commandLogin(t *testing.T, srv *jenkinstest.Server, res tokenResult, calls *int) *Login {
+	t.Helper()
+	cfg := config.Config{JenkinsURL: srv.URL, Username: "me", TokenCommand: "print-token"}
+	l := NewLogin(&core.Session{Config: cfg}, Deps{ConfigDir: t.TempDir(), ReadToken: fakeReadToken(res, calls)})
+	l.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	return l
+}
+
+func TestLoginEmptyTokenRunsTheCommand(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	l := commandLogin(t, srv, tokenResult{token: srv.Token()}, &calls)
+	v := ansi.Strip(l.View())
+	flat := strings.Join(strings.Fields(strings.NewReplacer("│", " ").Replace(v)), " ")
+	if !strings.Contains(v, "leave empty to use token_command") || !strings.Contains(flat, commandNote) {
+		t.Fatalf("view:\n%s", v)
+	}
+	_, cmd := enter(l)
+	if calls != 1 || !l.busy {
+		t.Fatalf("calls=%d busy=%v", calls, l.busy)
+	}
+	rep, ok := drive(t, l, cmd).(core.Replace)
+	if !ok {
+		t.Fatal("no Replace")
+	}
+	if _, ok := rep.Screen.(*Menu); !ok {
+		t.Fatalf("got %T", rep.Screen)
+	}
+}
+
+func TestLoginTypedTokenDoesNotRunTheCommand(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	l := commandLogin(t, srv, tokenResult{token: "unused"}, &calls)
+	var s core.Screen = typeText(l, srv.Token())
+	s, cmd := enter(s)
+	if _, ok := drive(t, s, cmd).(core.Replace); !ok || calls != 0 {
+		t.Fatalf("calls=%d", calls)
+	}
+}
+
+func TestLoginCommandFailureAndRejection(t *testing.T) {
+	srv := jenkinstest.New(t)
+	calls := 0
+	l := commandLogin(t, srv, tokenResult{err: errors.New("token_command printed nothing")}, &calls)
+	_, cmd := enter(l)
+	l.Update(runCmd(cmd))
+	if l.busy || !strings.Contains(ansi.Strip(l.View()), "token_command printed nothing") {
+		t.Fatalf("busy=%v view:\n%s", l.busy, ansi.Strip(l.View()))
+	}
+	// retry with a token Jenkins refuses
+	l = commandLogin(t, srv, tokenResult{token: fakeSecret}, &calls)
+	_, cmd = enter(l)
+	drive(t, l, cmd)
+	v := ansi.Strip(l.View())
+	if !strings.Contains(v, rejectedPrefix) || strings.Contains(v, fakeSecret) {
+		t.Fatalf("view:\n%s", v)
+	}
+}
+
+func TestLoginWithoutCommandIsUnchanged(t *testing.T) {
+	l, _ := newLogin(t, config.Config{JenkinsURL: "http://x", Username: "me", TokenCommand: "x"})
+	if l.token.Placeholder != "" || strings.Contains(l.View(), "token_command") {
+		t.Fatal("no ReadToken: token_command must be off")
+	}
+	_, cmd := enter(l)
+	if cmd != nil || l.msg != "password or API token is required" {
+		t.Fatalf("msg=%q", l.msg)
+	}
+}

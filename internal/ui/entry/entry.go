@@ -34,6 +34,68 @@ type Deps struct {
 	// SaveUsername stores the username after a login with "Remember me"
 	// ticked. nil writes it to config.toml in ConfigDir.
 	SaveUsername func(username string) error
+	// ReadToken returns the command that runs the configured token_command
+	// and yields a tokenResult. nil turns token_command off. The command
+	// gets the terminal while it runs (tea.ExecProcess in main.go).
+	ReadToken func(cfg config.Config) tea.Cmd
+}
+
+// tokenResult is what Deps.ReadToken yields: the cleaned token, or the reason
+// the command failed. err never contains the command's output. The token goes
+// straight into the login and is not kept on any screen.
+type tokenResult struct {
+	token string
+	err   error
+}
+
+// TokenResult builds the message for Deps.ReadToken's command; main.go calls
+// it with the cleaned token or the failure.
+func TokenResult(token string, err error) tea.Msg { return tokenResult{token: token, err: err} }
+
+// usesTokenCommand reports whether the command can be run for cfg.
+func (d Deps) usesTokenCommand(cfg config.Config) bool {
+	if d.ReadToken == nil {
+		return false
+	}
+	_, _, ok := cfg.TokenCommandSpec()
+	return ok
+}
+
+// rejectedPrefix leads the hint when Jenkins refuses the token the command gave.
+const rejectedPrefix = "The token from token_command was rejected."
+
+// signIn builds the client and pings Jenkins: the login both the splash and
+// the login screen use.
+func signIn(cfg config.Config, user, tok string) loginResult {
+	c, err := jenkins.New(jenkins.Options{
+		BaseURL: cfg.JenkinsURL, Username: user, Token: tok,
+		CACertPath: cfg.CACert, InsecureSkipVerify: cfg.InsecureSkipVerify,
+	})
+	if err != nil {
+		return loginResult{err: err}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	name, err := c.Ping(ctx)
+	if err != nil {
+		return loginResult{err: err}
+	}
+	if name == "" {
+		name = user
+	}
+	return loginResult{client: c, name: name}
+}
+
+// openMenu stores the client on the session, wires the palette and returns
+// the Menu a good login lands on.
+func openMenu(sess *core.Session, deps Deps, r loginResult) *Menu {
+	sess.Client = r.client
+	menu := NewMenu(sess, deps, r.name)
+	if deps.Palette != nil {
+		f := deps.Palette
+		sess.Palette = func() core.Screen { return f(sess) }
+	}
+	return menu
 }
 
 // Start is the result of Deps.OpenCollection. The command does the slow work

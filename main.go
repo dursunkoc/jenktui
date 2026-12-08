@@ -331,6 +331,7 @@ func newDeps(dir string) entry.Deps {
 	return entry.Deps{
 		ConfigDir:      dir,
 		OpenCollection: openByName,
+		ReadToken:      readToken,
 		Overview: func(s *core.Session) core.Screen {
 			return overview.New(overview.Deps{
 				Client: client(s),

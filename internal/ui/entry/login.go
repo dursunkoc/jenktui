@@ -1,9 +1,8 @@
 package entry
 
 import (
-	"context"
+	"errors"
 	"strings"
-	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -34,6 +33,9 @@ type Login struct {
 	// remember is the "Remember me" box. locked: the config already holds a
 	// username, so the box is ticked and cannot be changed.
 	remember, locked bool
+	// viaCommand: the login in flight (or the error shown) used the token
+	// from token_command, so a 401 gets the rejected-token hint.
+	viaCommand bool
 }
 
 // NewLogin returns the login screen, username prefilled from config.
@@ -46,6 +48,9 @@ func NewLogin(sess *core.Session, deps Deps) *Login {
 	t.Prompt, t.CharLimit, t.Width = "", 256, 40
 	t.EchoMode, t.EchoCharacter = textinput.EchoPassword, '•'
 	l := &Login{sess: sess, deps: deps, th: core.NewTheme(), user: u, token: t}
+	if l.deps.usesTokenCommand(sess.Config) {
+		l.token.Placeholder = "leave empty to use token_command"
+	}
 	l.locked = strings.TrimSpace(sess.Config.Username) != ""
 	l.remember = l.locked
 	if u.Value() != "" {
@@ -86,19 +91,24 @@ func (l *Login) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		l.width, l.height = m.Width, m.Height
 		return l, nil
+	case tokenResult:
+		if !l.busy {
+			return l, nil
+		}
+		if m.err != nil {
+			l.busy, l.msg = false, m.err.Error()
+			return l, nil
+		}
+		cfg, user, tok := l.sess.Config, strings.TrimSpace(l.user.Value()), m.token
+		return l, func() tea.Msg { return signIn(cfg, user, tok) }
 	case loginResult:
 		l.busy = false
 		if m.err != nil {
 			l.err = m.err
 			return l, nil
 		}
-		l.sess.Client = m.client
-		menu := NewMenu(l.sess, l.deps, m.name)
+		menu := openMenu(l.sess, l.deps, m)
 		menu.notice = l.saveUsername()
-		if l.deps.Palette != nil {
-			sess, f := l.sess, l.deps.Palette
-			l.sess.Palette = func() core.Screen { return f(sess) }
-		}
 		return l, core.Cmd(core.Replace{Screen: menu})
 	case tea.KeyMsg:
 		if l.busy {
@@ -169,36 +179,24 @@ func (l *Login) submit() (core.Screen, tea.Cmd) {
 		l.msg = "username is required"
 		l.setFocus(0)
 		return l, nil
+	case tok == "" && l.deps.usesTokenCommand(l.sess.Config):
+		l.msg, l.busy, l.viaCommand = "", true, true
+		return l, l.deps.ReadToken(l.sess.Config)
 	case tok == "":
 		l.msg = "password or API token is required"
 		l.setFocus(1)
 		return l, nil
 	}
-	l.msg, l.busy = "", true
+	l.msg, l.busy, l.viaCommand = "", true, false
 	cfg := l.sess.Config
-	return l, func() tea.Msg {
-		c, err := jenkins.New(jenkins.Options{
-			BaseURL: cfg.JenkinsURL, Username: user, Token: tok,
-			CACertPath: cfg.CACert, InsecureSkipVerify: cfg.InsecureSkipVerify,
-		})
-		if err != nil {
-			return loginResult{err: err}
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		name, err := c.Ping(ctx)
-		if err != nil {
-			return loginResult{err: err}
-		}
-		if name == "" {
-			name = user
-		}
-		return loginResult{client: c, name: name}
-	}
+	return l, func() tea.Msg { return signIn(cfg, user, tok) }
 }
 
 // memoryNote closes the login box: where the secret goes.
 const memoryNote = "Your password or API token is kept in memory only and never written to disk. Only your username is saved."
+
+// commandNote is the extra line when token_command is set.
+const commandNote = "The token comes from token_command and is kept in memory only."
 
 func (l *Login) View() string {
 	lines := []string{
@@ -230,11 +228,23 @@ func (l *Login) View() string {
 	lines = append(lines, "",
 		lipgloss.NewStyle().Foreground(l.th.Border).Render(strings.Repeat("─", w)),
 		l.th.MutedTxt.Width(w).Render(memoryNote))
+	if l.deps.usesTokenCommand(l.sess.Config) {
+		lines = append(lines, l.th.MutedTxt.Width(w).Render(commandNote))
+	}
 	body := l.th.Box.Render(strings.Join(lines, "\n"))
 	if l.err != nil {
-		body = lipgloss.JoinVertical(lipgloss.Left, body, "", l.th.ErrorView(errTitle(l.err), l.err, errHint(l.err)))
+		body = lipgloss.JoinVertical(lipgloss.Left, body, "", l.th.ErrorView(errTitle(l.err), l.err, l.hint()))
 	}
 	return lipgloss.Place(l.width, l.height, lipgloss.Center, lipgloss.Center, body)
+}
+
+// hint is the hint under the error; a token that came from token_command and
+// was refused says so first.
+func (l *Login) hint() string {
+	if l.viaCommand && errors.Is(l.err, jenkins.ErrAuth) {
+		return rejectedPrefix + " " + errHint(l.err)
+	}
+	return errHint(l.err)
 }
 
 func (l *Login) checkbox() string {
