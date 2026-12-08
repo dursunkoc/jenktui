@@ -206,7 +206,7 @@ func (s *Splash) View() string {
 	default:
 		status := " checking configuration..."
 		if s.phase == phaseToken {
-			status = " Reading the token…"
+			status = " reading the token..."
 		}
 		body = s.logoView() + "\n\n" + s.taglineView() + "\n\n" + s.th.MutedTxt.Render(spinner[s.frame%len(spinner)]+status)
 	}

@@ -14,7 +14,7 @@ A named, ordered group of Jobs curated by the user from the Job Catalog, which c
 _Avoid_: list, sublist.
 
 **token_command**
-An optional setting in `config.toml`: a command (a string run through the shell, or an array run directly) that prints the user's password or API token. jenktui runs it at start-up with the terminal handed over, keeps its single line of output in memory only and logs in with it; it never shows, logs or stores the output. It is the way to log in without typing the token while jenktui still stores no credential.
+An optional setting in `config.toml`: a command that prints the user's password or API token, so jenktui can log in without the token being typed. The output is kept in memory only.
 
 **Overview**
 The screen that lists every Collection with the number of its Jobs whose latest build failed (or is unstable), is running or is waiting in the queue, and how many are missing from Jenkins. It polls on its own while shown and opens a Collection's Run Monitor.

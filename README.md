@@ -134,13 +134,13 @@ Collections are stored in `~/.config/jenktui/collections.toml` and managed by th
 
 With `token_command` set, jenktui runs the command at start-up, keeps its output in memory only (as it does a pasted token) and logs in without showing the login screen. The secret stays in the tool you chose (macOS Keychain, the Linux Secret Service, Windows SecretManagement, 1Password, Bitwarden, `pass`, ...): `config.toml` holds only the command, and jenktui never writes the token anywhere.
 
-- **With `username` and `token_command` both set**, the splash screen says `Reading the token…`, runs the command and logs in. If it works, the menu opens (or the Run Monitor, with `jenktui <collection>`).
+- **With `username` and `token_command` both set**, the splash screen says `reading the token...`, runs the command and logs in. If it works, the menu opens (or the Run Monitor, with `jenktui <collection>`).
 - **With only `token_command`**, the login screen opens with the username field to fill in. Its token field shows `leave empty to use token_command`; press `Enter` on the empty field to run the command. A token you type is used as typed and the command is not run.
 - **If the command fails or Jenkins rejects its token**, the login screen opens with your username filled in and the reason shown. Press `Enter` on the empty token field to run the command again.
 
-The command runs with the terminal handed over to it, so a tool that asks for a passphrase, a PIN or an unlock (`op`, `bw`, `gpg` behind `pass`, a locked keyring) can prompt you as it does in a shell. Its standard output is the token; its standard error is your terminal. The screen leaves jenktui while it runs and comes back when it ends (a brief flicker for a command that prompts nothing). It may run for 2 minutes; then it is killed and counts as failed. `Ctrl+C` quits jenktui as everywhere else. The command inherits jenktui's environment unchanged.
+The command runs with the terminal handed over to it, so a tool that asks for a passphrase, a PIN or an unlock (`op`, `bw`, `gpg` behind `pass`, a locked keyring) can prompt you as it does in a shell. Its standard output is the token; its standard error is your terminal. The screen leaves jenktui while it runs and comes back when it ends (a brief flicker for a command that prompts nothing). It may run for 2 minutes; then it is killed and counts as failed. `Ctrl+C` goes to the command, as in a shell; when that ends it, jenktui quits as it does everywhere else. The command inherits jenktui's environment unchanged.
 
-The output must be one line, at most 64 KiB. A leading byte-order mark, trailing line breaks and surrounding spaces and tabs are removed. These are the failures, as the login screen shows them:
+The output must be one line, at most 64 KiB (jenktui stops collecting at that size). A leading byte-order mark, trailing line breaks and surrounding spaces and tabs are removed. These are the failures, as the login screen shows them:
 
 | Message | Cause |
 |---|---|
