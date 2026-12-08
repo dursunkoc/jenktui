@@ -642,7 +642,7 @@ func TestSplashReadsTokenAndLogsInToMenu(t *testing.T) {
 		t.Fatalf("phase=%v calls=%d", s.phase, calls)
 	}
 	s.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	if v := ansi.Strip(s.View()); !strings.Contains(v, "Reading the token…") {
+	if v := ansi.Strip(s.View()); !strings.Contains(v, "reading the token...") {
 		t.Fatalf("view:\n%s", v)
 	}
 	rep, ok := drive(t, s, cmd).(core.Replace)

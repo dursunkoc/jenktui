@@ -46,7 +46,7 @@ Pass `*Session` to screen constructors. `Client` is nil until login succeeds; th
 
 ## Splash and Login (`internal/ui/entry`)
 
-**Splash.** It checks the configuration and that Jenkins answers (`checking configuration...`), then moves on. With a `username` and a `token_command` both set it enters one more phase, `Reading the token…` (same logo, spinner and tagline, only the status text changes):
+**Splash.** It checks the configuration and that Jenkins answers (`checking configuration...`), then moves on. With a `username` and a `token_command` both set it enters one more phase, `reading the token...` (same logo, spinner and tagline, only the status text changes):
 
 1. `Deps.ReadToken(cfg)` runs `token_command` (see below) and answers `entry.TokenResult(token, err)`.
 2. With a token, the splash signs in with `Ping`, the same call the login screen uses. Four outcomes:
@@ -55,7 +55,7 @@ Pass `*Session` to screen constructors. `Client` is nil until login succeeds; th
    - **Jenkins answers 401:** the login screen opens with the usual authentication error box, its hint prefixed `The token from token_command was rejected.`
    - **Jenkins unreachable or another error:** the login screen opens with that error in the error box, as a failed login does.
 
-All keys are ignored during the phase (the command has the terminal; there is nothing to skip). `Ctrl+C` still quits, through the Router. The token never stays on a screen after the login finishes.
+All keys are ignored during the phase (the command has the terminal; there is nothing to skip). `Ctrl+C` goes to the command, which has the terminal; when the command ends on that interrupt (Unix: killed by `SIGINT` or exit status 130; Windows: exit status `0xC000013A`) jenktui quits, on the splash and on the login screen alike, and does not show the login screen with a failure. The token never stays on a screen after the login finishes.
 
 **`Deps.ReadToken func(cfg config.Config) tea.Cmd`** yields the message `entry.TokenResult(token, err)`. `main.go` wires it to `tea.ExecProcess` (`tokenread.go`) with a 2 minute limit, `tokencmd.Exec` and `tokencmd.Clean`; tests pass a fake so no process starts. Its error texts never contain the command's output.
 

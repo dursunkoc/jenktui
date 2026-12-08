@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/dursunkoc/jenktui/internal/branchfilter"
+	"github.com/dursunkoc/jenktui/internal/tokencmd"
 	toml "github.com/pelletier/go-toml/v2"
 )
 
@@ -31,59 +32,21 @@ type Config struct {
 	// NotifyOff. Empty means NotifyFailures; read it through NotifyMode.
 	Notify string `toml:"notify,omitempty"`
 	// TokenCommand is a raw TOML value: a string (run through the shell) or
-	// an array of strings (argv, run directly). Validate normalises an array
-	// to []string. Read it through TokenCommandSpec.
+	// an array of strings (argv, run directly). It is kept as read so Save
+	// writes the same form back. Validate checks it with tokencmd.Parse;
+	// read it through TokenCmd.
 	TokenCommand any `toml:"token_command,omitempty"`
 }
 
-// errTokenCommandShape is the error for a token_command of the wrong shape.
-var errTokenCommandShape = errors.New("token_command must be a string or an array of strings")
-
-// parseTokenCommand checks the shape of a raw token_command value and returns
-// it normalised: nil (unset), a string, or a []string.
-func parseTokenCommand(v any) (any, error) {
-	switch t := v.(type) {
-	case nil:
-		return nil, nil
-	case string:
-		if strings.TrimSpace(t) == "" {
-			return nil, errors.New("token_command must not be blank")
-		}
-		return t, nil
-	case []string:
-		return checkArgv(t)
-	case []any:
-		argv := make([]string, len(t))
-		for i, e := range t {
-			s, ok := e.(string)
-			if !ok {
-				return nil, errTokenCommandShape
-			}
-			argv[i] = s
-		}
-		return checkArgv(argv)
+// TokenCmd returns the parsed token_command, ready to run. ok is false when
+// token_command is unset. Validate (and so Load) has already checked it
+// through tokencmd.Parse, the one place that knows its rules.
+func (c *Config) TokenCmd() (cmd tokencmd.Cmd, ok bool) {
+	if c.TokenCommand == nil {
+		return tokencmd.Cmd{}, false
 	}
-	return nil, errTokenCommandShape
-}
-
-func checkArgv(argv []string) (any, error) {
-	if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
-		return nil, errors.New("token_command array must start with a non-blank program")
-	}
-	return argv, nil
-}
-
-// TokenCommandSpec returns the validated token_command: argv for the array
-// form (run directly) or shell for the string form (run through the shell).
-// ok is false when token_command is unset. Call it after Validate or Load.
-func (c *Config) TokenCommandSpec() (argv []string, shell string, ok bool) {
-	switch t := c.TokenCommand.(type) {
-	case string:
-		return nil, t, true
-	case []string:
-		return t, "", true
-	}
-	return nil, "", false
+	cmd, err := tokencmd.Parse(c.TokenCommand)
+	return cmd, err == nil
 }
 
 // Values of Config.Notify.
@@ -134,11 +97,11 @@ func (c *Config) Validate() error {
 	default:
 		return fmt.Errorf("notify %q must be %q, %q or %q", c.Notify, NotifyFailures, NotifyAll, NotifyOff)
 	}
-	tc, err := parseTokenCommand(c.TokenCommand)
-	if err != nil {
-		return err
+	if c.TokenCommand != nil {
+		if _, err := tokencmd.Parse(c.TokenCommand); err != nil {
+			return err
+		}
 	}
-	c.TokenCommand = tc
 	return nil
 }
 

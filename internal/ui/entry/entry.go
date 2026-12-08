@@ -48,6 +48,15 @@ type tokenResult struct {
 	err   error
 }
 
+// tokenInterrupted is what Deps.ReadToken yields when the command ended on an
+// interrupt: the user pressed Ctrl+C, which the terminal sent to the command.
+// The screens quit the app.
+type tokenInterrupted struct{}
+
+// TokenInterrupted builds that message; main.go calls it when the command
+// ended on an interrupt.
+func TokenInterrupted() tea.Msg { return tokenInterrupted{} }
+
 // TokenResult builds the message for Deps.ReadToken's command; main.go calls
 // it with the cleaned token or the failure.
 func TokenResult(token string, err error) tea.Msg { return tokenResult{token: token, err: err} }
@@ -57,7 +66,7 @@ func (d Deps) usesTokenCommand(cfg config.Config) bool {
 	if d.ReadToken == nil {
 		return false
 	}
-	_, _, ok := cfg.TokenCommandSpec()
+	_, ok := cfg.TokenCmd()
 	return ok
 }
 

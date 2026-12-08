@@ -20,6 +20,9 @@ func TestTokenHelperProcess(t *testing.T) {
 	if os.Getenv("TOKEN_HELPER") != "1" {
 		return
 	}
+	if os.Getenv("TOKEN_HELPER_INTERRUPT") == "1" {
+		interruptSelf()
+	}
 	fmt.Print(os.Getenv("TOKEN_HELPER_OUT"))
 	if os.Getenv("TOKEN_HELPER_EXIT") == "1" {
 		os.Exit(1)
@@ -82,6 +85,35 @@ func TestTokenCommandFailureShowsTheLoginScreenWithTheReason(t *testing.T) {
 	h.expectTitle("Login")
 	h.expect("token_command failed: exit status 1", "leave empty to use token_command", "me")
 	h.expectNot("PRINTED-BEFORE-FAILING")
+}
+
+// Ctrl+C while the command runs reaches the command, not jenktui; the command
+// ends on an interrupt, and that quits jenktui instead of showing the login
+// screen with a failure.
+func TestTokenCommandInterruptedOnTheSplashQuits(t *testing.T) {
+	f := newFixture(t)
+	line, _ := useTokenCommand(t, "", false)
+	t.Setenv("TOKEN_HELPER_INTERRUPT", "1")
+	h := newApp(t, f, withConfigExtra(tokenUser), withConfigExtra(line))
+	h.boot()
+	if !h.quit {
+		t.Fatalf("jenktui should have quit; screen:\n%s", h.screen())
+	}
+}
+
+func TestTokenCommandInterruptedOnTheLoginScreenQuits(t *testing.T) {
+	f := newFixture(t)
+	line, _ := useTokenCommand(t, "", false)
+	t.Setenv("TOKEN_HELPER_INTERRUPT", "1")
+	h := newApp(t, f, withConfigExtra(line))
+	h.boot()
+	h.expectTitle("Login")
+	h.typeText("me")
+	h.key("enter")
+	h.key("enter")
+	if !h.quit {
+		t.Fatalf("jenktui should have quit; screen:\n%s", h.screen())
+	}
 }
 
 func TestTokenCommandRejectedTokenShowsTheHint(t *testing.T) {

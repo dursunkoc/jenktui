@@ -32,6 +32,15 @@ func TestHelperProcess(t *testing.T) {
 		n, _ := strconv.Atoi(args[1])
 		fmt.Print("SECRET-OUTPUT")
 		os.Exit(n)
+	case "interrupt":
+		interruptSelf()
+	case "flood":
+		n, _ := strconv.Atoi(args[1])
+		chunk := []byte(strings.Repeat("a", 1024))
+		for i := 0; i < n; i++ {
+			os.Stdout.Write(chunk)
+		}
+		os.Exit(0)
 	case "sleep":
 		time.Sleep(time.Minute)
 		os.Exit(0)
@@ -194,5 +203,44 @@ func TestClean(t *testing.T) {
 		if err == nil || err.Error() != c.msg || got != "" {
 			t.Errorf("%s: got %q, %v; want %q", c.name, got, err, c.msg)
 		}
+	}
+}
+
+func TestInterruptIsTold(t *testing.T) {
+	_, err := run(t, helperArray("interrupt"), time.Minute)
+	if err == nil || !Interrupted(err) {
+		t.Fatalf("an interrupt exit must be Interrupted: %v", err)
+	}
+	_, err = run(t, helperArray("exit", "3"), time.Minute)
+	if Interrupted(err) {
+		t.Fatal("exit status 3 is not an interrupt")
+	}
+	if Interrupted(nil) {
+		t.Fatal("nil is not an interrupt")
+	}
+}
+
+func TestInterruptThroughTheShellIsTold(t *testing.T) {
+	_, err := run(t, helperLine("interrupt"), time.Minute)
+	if !Interrupted(err) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCapturedOutputStopsGrowingPastTheCap(t *testing.T) {
+	t.Setenv("TOKENCMD_HELPER", "1")
+	c, err := Parse(helperArray("flood", "4096")) // 4 MiB
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, out := c.Exec(context.Background())
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("a large producer must not fail the run: %v", err)
+	}
+	if got := len(out.Bytes()); got != MaxOutput+1 {
+		t.Fatalf("captured %d bytes, want %d", got, MaxOutput+1)
+	}
+	if _, err := Clean(out.Bytes()); err == nil || err.Error() != "token_command printed too much" {
+		t.Fatalf("Clean: %v", err)
 	}
 }

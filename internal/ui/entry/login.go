@@ -91,6 +91,11 @@ func (l *Login) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		l.width, l.height = m.Width, m.Height
 		return l, nil
+	case tokenInterrupted:
+		if !l.busy {
+			return l, nil
+		}
+		return l, core.Cmd(core.Quit{})
 	case tokenResult:
 		if !l.busy {
 			return l, nil

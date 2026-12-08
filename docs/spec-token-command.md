@@ -95,11 +95,11 @@ Set-Secret -Name jenkins
 - The screen leaves jenktui's view while the command runs and comes back when it ends. For a command that prompts nothing this is a brief flicker once at start-up.
 - The child inherits jenktui's environment unchanged. jenktui adds no variables and never puts the token in any environment.
 - **Time limit: 2 minutes**, generous enough for a user typing a passphrase. When it runs out the command is killed (on Windows, its process tree) and treated as failed.
-- `Ctrl+C` while the command runs quits jenktui, as `Ctrl+C` does everywhere else.
+- `Ctrl+C` while the command runs quits jenktui, as `Ctrl+C` does everywhere else. The terminal is handed to the command, so the interrupt reaches it first; when the command ends on an interrupt (Unix: killed by `SIGINT` or exit status 130; Windows: exit status `0xC000013A`), jenktui quits (`tokencmd.Interrupted`, `entry.TokenInterrupted`).
 
 ### Reading the output
 
-- Output is read up to 64 KiB; more is a failure (`token_command printed too much`).
+- Output is read up to 64 KiB; more is a failure (`token_command printed too much`). The capture stops growing at 64 KiB + 1 byte while the command runs.
 - A leading UTF-8 byte-order mark (some PowerShell set-ups write one) is removed.
 - Trailing `\r\n` or `\n`, and surrounding spaces and tabs, are removed.
 - The result must be one line: a remaining `\n` or `\r` is a failure (`token_command printed more than one line`).
@@ -111,7 +111,7 @@ Set-Secret -Name jenkins
 
 After the splash screen's config and reachability checks:
 
-1. **`username` and `token_command` both set:** the splash screen says `Reading the token…`, runs the command, and logs in with the result using the same `Ping` the login screen uses.
+1. **`username` and `token_command` both set:** the splash screen says `reading the token...`, runs the command, and logs in with the result using the same `Ping` the login screen uses.
    - Success: the Menu opens directly (or the Run Monitor, with `jenktui <collection>`). The login screen is never shown.
    - The command fails: the login screen opens, with the username filled in, the token field empty, and the reason in the error line, for example `token_command failed: exit status 1`.
    - Jenkins rejects the token (401): the login screen opens with the usual authentication hint, prefixed `The token from token_command was rejected.`

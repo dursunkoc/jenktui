@@ -111,6 +111,11 @@ func (s *Splash) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 	case checkResult:
 		s.result = &m
 		return s.advance()
+	case tokenInterrupted:
+		if s.phase != phaseToken {
+			return s, nil
+		}
+		return s, core.Cmd(core.Quit{})
 	case tokenResult:
 		if s.phase != phaseToken {
 			return s, nil
@@ -201,7 +206,7 @@ func (s *Splash) View() string {
 	default:
 		status := " checking configuration..."
 		if s.phase == phaseToken {
-			status = " Reading the token…"
+			status = " reading the token..."
 		}
 		body = s.logoView() + "\n\n" + s.taglineView() + "\n\n" + s.th.MutedTxt.Render(spinner[s.frame%len(spinner)]+status)
 	}

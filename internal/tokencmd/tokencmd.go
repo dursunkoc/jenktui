@@ -60,16 +60,44 @@ func fromArray(argv []string) (Cmd, error) {
 }
 
 // Exec builds the command for the platform. Only standard output is
-// captured, into the returned buffer; standard input and error are left nil
+// captured, into the returned Output (capped at MaxOutput+1 bytes); standard input and error are left nil
 // so tea.ExecProcess gives them the terminal. The environment is inherited.
 // ctx bounds the run: callers pass context.WithTimeout(ctx, Timeout).
-func (c Cmd) Exec(ctx context.Context) (*exec.Cmd, *bytes.Buffer) {
+func (c Cmd) Exec(ctx context.Context) (*exec.Cmd, *Output) {
 	cmd := c.build(ctx)
-	out := &bytes.Buffer{}
+	out := &Output{}
 	cmd.Stdout = out
 	// Do not wait forever for a grandchild that kept the pipe open.
 	cmd.WaitDelay = 2 * time.Second
 	return cmd, out
+}
+
+// Output collects standard output and stops growing past MaxOutput+1 bytes:
+// one byte over the cap is enough for Clean to report "printed too much".
+// Writes beyond the cap are discarded but reported as written, so the child
+// is never blocked on a full pipe.
+type Output struct{ buf bytes.Buffer }
+
+func (o *Output) Write(p []byte) (int, error) {
+	if room := MaxOutput + 1 - o.buf.Len(); room > 0 {
+		o.buf.Write(p[:min(room, len(p))])
+	}
+	return len(p), nil
+}
+
+// Bytes returns what was captured.
+func (o *Output) Bytes() []byte { return o.buf.Bytes() }
+
+// String returns what was captured.
+func (o *Output) String() string { return o.buf.String() }
+
+// Interrupted reports whether err, from running the command, says it ended on
+// an interrupt: the user's Ctrl+C reached it. On Unix that is death by SIGINT
+// or the shell's exit status 130; on Windows the exit status
+// STATUS_CONTROL_C_EXIT (0xC000013A).
+func Interrupted(err error) bool {
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && interrupted(exit)
 }
 
 // Clean applies the output rules and returns the token. Errors never
