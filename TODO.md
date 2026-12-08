@@ -124,13 +124,13 @@ This reverses "abort and rerun" being out of v1 (see HANDOFF, settled decisions)
 - [x] Reading the API token from a command: decided on 2026-12-08, `token_command` only (no environment variable, jenktui writes no store), on macOS, Linux and Windows. Spec: [docs/spec-token-command.md](docs/spec-token-command.md).
 
 ### Token command
-- [ ] Implement [docs/spec-token-command.md](docs/spec-token-command.md), with macOS and Windows CI runners.
+- [x] Implement [docs/spec-token-command.md](docs/spec-token-command.md), with macOS and Windows CI runners. Done on branch `feature/token-command` (unreleased), with the docs; the wiki Getting-Started page still needs the per-platform text.
 - [ ] Manual check on each platform (the spec's last section).
 
 ## Later (out of v1)
 
 - Several Jenkins servers or profiles.
-- Credential storage in the OS keychain.
+- Credential storage in the OS keychain (jenktui writing the token itself, e.g. a `jenktui token set` through `zalando/go-keyring`): the next step if the Windows set-up for `token_command` proves too heavy. See "Out of scope" in [docs/spec-token-command.md](docs/spec-token-command.md).
 - A Branch Filter per Multibranch Project instead of one global list.
 - Keep Run Monitor state across restarts.
 - Notify from a Run Monitor that is not on show (needs a Router change; see Known gaps).

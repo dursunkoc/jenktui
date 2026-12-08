@@ -13,6 +13,9 @@ The configured Jenkins folder or Multibranch Project whose descendants make up t
 A named, ordered group of Jobs curated by the user from the Job Catalog, which can also hold other Collections as **sub-folders**, to any depth. A Collection and a folder are the same thing. A top-level Collection sits directly under the root, which holds only folders; a Job can be in any number of folders. On the Collections screen all folders form one **tree**: a folder opens and closes in place and shows its sub-folders, then its own Jobs, each with its last status; the open folders are remembered while the app runs. **Going into** a folder (`Enter`) narrows the tree to what that folder holds, shown under a breadcrumb title; `Esc` goes back out one level. A folder is addressed by its **path**, its names from the top joined with `/` (`backend/develop`), letter case ignored. Builds are triggered from a Collection, and its Run Monitor, Trigger and Overview count cover its whole **subtree**: its own Jobs and those of every folder below it, each Job once.
 _Avoid_: list, sublist.
 
+**token_command**
+An optional setting in `config.toml`: a command (a string run through the shell, or an array run directly) that prints the user's password or API token. jenktui runs it at start-up with the terminal handed over, keeps its single line of output in memory only and logs in with it; it never shows, logs or stores the output. It is the way to log in without typing the token while jenktui still stores no credential.
+
 **Overview**
 The screen that lists every Collection with the number of its Jobs whose latest build failed (or is unstable), is running or is waiting in the queue, and how many are missing from Jenkins. It polls on its own while shown and opens a Collection's Run Monitor.
 

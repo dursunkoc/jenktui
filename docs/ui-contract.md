@@ -44,6 +44,29 @@ type JenkinsClient interface { // implemented by *jenkins.Client
 
 Pass `*Session` to screen constructors. `Client` is nil until login succeeds; the login screen sets it, and `Palette` too (from `entry.Deps.Palette`). Credentials live only inside the client, in memory. The one exception is the username: the login screen has a `Remember me` checkbox (a third focus stop after the username and password). Unticked on first use, it saves the trimmed username to `config.toml` after a successful login (`entry.Deps.SaveUsername`, default: write the config); a save error shows as a notice on the Menu and does not block the login. When the config already holds a `username`, the box is ticked, greyed out and skipped by `tab`; the username field stays editable but that login saves nothing. `StartCollection` is the Collection named on the command line (`jenktui [collection]`): the Menu reads and clears it in its first `Init` and, through `entry.Deps.OpenCollection`, runs a command that finds the Collection (case-insensitive), reads the catalog to flag missing jobs and name Multibranch branches, and answers `entry.Start`. `Start.Screen` (built on the UI goroutine) is pushed over the Menu; `Start.Notice` (unknown name, unreadable Collections file) is shown on the Menu until the next key. While the command runs the Menu shows `opening <name>…`; any key press cancels the push, so a `Start` that arrives after a key shows only its `Notice` (if any) and its `Screen` is never built.
 
+## Splash and Login (`internal/ui/entry`)
+
+**Splash.** It checks the configuration and that Jenkins answers (`checking configuration...`), then moves on. With a `username` and a `token_command` both set it enters one more phase, `Reading the token…` (same logo, spinner and tagline, only the status text changes):
+
+1. `Deps.ReadToken(cfg)` runs `token_command` (see below) and answers `entry.TokenResult(token, err)`.
+2. With a token, the splash signs in with `Ping`, the same call the login screen uses. Four outcomes:
+   - **Success:** `Replace` with the Menu (or the Run Monitor, with a Collection on the command line). The login screen is never shown.
+   - **The command fails** (`err` set): `Replace` with the login screen, username filled in, token field empty, and the reason as the warning line (`token_command failed: exit status 1`).
+   - **Jenkins answers 401:** the login screen opens with the usual authentication error box, its hint prefixed `The token from token_command was rejected.`
+   - **Jenkins unreachable or another error:** the login screen opens with that error in the error box, as a failed login does.
+
+All keys are ignored during the phase (the command has the terminal; there is nothing to skip). `Ctrl+C` still quits, through the Router. The token never stays on a screen after the login finishes.
+
+**`Deps.ReadToken func(cfg config.Config) tea.Cmd`** yields the message `entry.TokenResult(token, err)`. `main.go` wires it to `tea.ExecProcess` (`tokenread.go`) with a 2 minute limit, `tokencmd.Exec` and `tokencmd.Clean`; tests pass a fake so no process starts. Its error texts never contain the command's output.
+
+**Login, with `token_command` set** (`Deps.usesTokenCommand`):
+
+- The token field's placeholder is `leave empty to use token_command`.
+- The note under the form gains a second muted line, after the usual memory note: `The token comes from token_command and is kept in memory only.`
+- `Enter` on an **empty** token field runs `Deps.ReadToken` and then signs in with the result (`signing in...` shows while it runs, keys ignored). This is also how the user retries after a failed command or a rejected token. A typed token is used as typed and the command is not run. Without `token_command`, an empty field still shows `password or API token is required`.
+- A command failure shows as the **warning line** (`WarnTxt`, in the box, under the Remember me checkbox) and the field stays empty. A Jenkins error (including a 401 with the rejected-token prefix) shows in the **error box** under the form.
+- Remember me is unchanged: it saves only the username.
+
 ## Router and navigation
 
 `core.NewRouter(session, rootScreen)` is the root `tea.Model`. Navigate by returning a message as a command:
