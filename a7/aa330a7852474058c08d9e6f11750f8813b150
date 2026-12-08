@@ -1,0 +1,47 @@
+interrupt_windows_test.go
+  s_53d43984b012ab::t_c887ec0b07bd47 1-9
+tokenread.go
+  s_53d43984b012ab::t_c1cd27e4d0e093 38-40
+e2e_token_test.go
+  s_53d43984b012ab::t_cc48f898086f06 90-118
+  s_53d43984b012ab::t_aeb081022e4c9b 23-25
+internal/ui/entry/splash.go
+  s_53d43984b012ab::t_6d1c075dbfb5c7 114-118
+internal/ui/entry/tokennever_test.go
+  s_53d43984b012ab::t_79e1bad49c08ba 101-123
+internal/tokencmd/tokencmd.go
+  s_53d43984b012ab::t_45745a3d96180e 94-102
+interrupt_unix_test.go
+  s_53d43984b012ab::t_c469fd4b003511 1-16
+internal/ui/entry/entry.go
+  s_53d43984b012ab::t_6d1c075dbfb5c7 51-59
+internal/tokencmd/interrupt_unix_test.go
+  s_53d43984b012ab::t_8c39a8123924ad 1-16
+internal/tokencmd/interrupt_windows_test.go
+  s_53d43984b012ab::t_a6ace16e912d33 1-9
+internal/ui/entry/login.go
+  s_53d43984b012ab::t_6d1c075dbfb5c7 94-98
+internal/tokencmd/interrupt_unix.go
+  s_53d43984b012ab::t_45745a3d96180e 1-16
+internal/tokencmd/interrupt_windows.go
+  s_53d43984b012ab::t_45745a3d96180e 1-13
+internal/tokencmd/tokencmd_test.go
+  s_53d43984b012ab::t_c1001441ddba4d 35-36
+  s_53d43984b012ab::t_afea9619030686 209-229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a7aa330a7852474058c08d9e6f11750f8813b150",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
