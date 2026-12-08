@@ -67,6 +67,8 @@ All keys are ignored during the phase (the command has the terminal; there is no
 - A command failure shows as the **warning line** (`WarnTxt`, in the box, under the Remember me checkbox) and the field stays empty. A Jenkins error (including a 401 with the rejected-token prefix) shows in the **error box** under the form.
 - Remember me is unchanged: it saves only the username.
 
+Neither Splash nor Login implements `Busy()` or `core.Pauser`: `Ctrl+P` is not reachable before login, because `sess.Palette` is set only after it.
+
 ## Router and navigation
 
 `core.NewRouter(session, rootScreen)` is the root `tea.Model`. Navigate by returning a message as a command:
