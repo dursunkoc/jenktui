@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/dursunkoc/jenktui/internal/config"
@@ -18,17 +19,22 @@ var execProcess = tea.ExecProcess
 // readToken is entry.Deps.ReadToken: it runs token_command with the terminal
 // handed over, within tokencmd.Timeout, and yields the cleaned token or the
 // reason it failed. No error text here contains the command's output.
-func readToken(cfg config.Config) tea.Cmd {
+func readToken(cfg config.Config) tea.Cmd { return readTokenWithin(cfg, tokencmd.Timeout) }
+
+// readTokenWithin is readToken with the time limit as a parameter.
+func readTokenWithin(cfg config.Config, limit time.Duration) tea.Cmd {
 	spec, ok := cfg.TokenCmd()
 	if !ok {
 		return func() tea.Msg { return entry.TokenResult("", errors.New("token_command is not set")) }
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), tokencmd.Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	cmd, out := spec.Exec(ctx)
 	return execProcess(cmd, func(runErr error) tea.Msg {
 		defer cancel()
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return entry.TokenResult("", errors.New("token_command timed out after "+tokencmd.Timeout.String()))
+		// Only a failed run is a timeout: a command that exited on its own
+		// right at the deadline succeeded.
+		if runErr != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return entry.TokenResult("", errors.New("token_command timed out after "+limit.String()))
 		}
 		if tokencmd.Interrupted(runErr) {
 			return entry.TokenInterrupted() // Ctrl+C reached the command: quit
