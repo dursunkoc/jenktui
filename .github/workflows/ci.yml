@@ -26,3 +26,25 @@ jobs:
         run: go test -race ./...
       - name: build
         run: go build -o /dev/null .
+
+  # Cross-platform tests. Linux (above) also runs gofmt, vet and -race.
+  test-os:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            packages: ./...
+          # Windows runs a subset for now: widen it to ./... as the rest of
+          # the suite is fixed there.
+          - os: windows-latest
+            packages: ./internal/tokencmd/... ./internal/config/...
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: test
+        run: go test ${{ matrix.packages }}
