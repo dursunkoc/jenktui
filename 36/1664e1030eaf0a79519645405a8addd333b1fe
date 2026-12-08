@@ -1,0 +1,40 @@
+internal/ui/entry/login.go
+  s_53d43984b012ab::t_5b44b10d352464 110,192
+  s_53d43984b012ab::t_9e02016ff6eb26 4,36-38,51-53,94-103,182-184,190,198-200,231-233,236,241-247
+  s_53d43984b012ab::t_44fffc824d8180 248-249
+internal/ui/entry/entry.go
+  s_53d43984b012ab::t_5b44b10d352464 37-98
+tokenread.go
+  s_53d43984b012ab::t_7d4959112e16c3 1-53
+e2e_token_test.go
+  s_53d43984b012ab::t_74813bd69d623f 1-115
+internal/ui/entry/entry_test.go
+  s_53d43984b012ab::t_83d48388dc2213 594-624,626-658
+  s_53d43984b012ab::t_06036aa888f11b 750-751
+  s_53d43984b012ab::t_4b57b3cf315fbd 625
+  s_53d43984b012ab::t_d8410129ff2955 659-749,752-806
+internal/ui/entry/splash.go
+  s_53d43984b012ab::t_44f75dfa524dda 202-206
+  s_53d43984b012ab::t_7aa84491e89c01 39
+  s_53d43984b012ab::t_ad8b32dca7704d 171-174,180-190
+  s_53d43984b012ab::t_285a059521e84b 114-130,132-134
+  s_53d43984b012ab::t_2ca0b9da06ebf6 191-192
+main.go
+  s_53d43984b012ab::t_7d4959112e16c3 334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "361664e1030eaf0a79519645405a8addd333b1fe",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
