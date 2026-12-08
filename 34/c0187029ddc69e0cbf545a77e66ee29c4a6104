@@ -1,0 +1,25 @@
+internal/tokencmd/tokencmd.go
+  s_53d43984b012ab::t_90992e1e7f6b37 18-19,22-25,68,80-82,88,112-113
+internal/tokencmd/tokencmd_test.go
+  s_53d43984b012ab::t_e5bd72edaef2cb 177-178,190-194,206-207,248-249
+README.md
+  s_53d43984b012ab::t_3dc39c2026bb29 143
+docs/spec-token-command.md
+  s_53d43984b012ab::t_e9b93e552ba2d6 102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "34c0187029ddc69e0cbf545a77e66ee29c4a6104",
+  "prompts": {},
+  "sessions": {
+    "s_53d43984b012ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a45a426e-963f-438f-84ef-ff79532422e5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
