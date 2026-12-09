@@ -124,8 +124,11 @@ This reverses "abort and rerun" being out of v1 (see HANDOFF, settled decisions)
 - [x] Reading the API token from a command: decided on 2026-12-08, `token_command` only (no environment variable, jenktui writes no store), on macOS, Linux and Windows. Spec: [docs/spec-token-command.md](docs/spec-token-command.md).
 
 ### Token command
-- [x] Implement [docs/spec-token-command.md](docs/spec-token-command.md), with macOS and Windows CI runners. Done on branch `feature/token-command` (unreleased), with the docs; the wiki Getting-Started page still needs the per-platform text.
+- [x] Implement [docs/spec-token-command.md](docs/spec-token-command.md), with macOS and Windows CI runners. Merged into `main` on 2026-12-08 (unreleased), with the docs; the wiki has the per-platform text (Getting Started, Configuration, Troubleshooting).
 - [ ] Manual check on each platform (the spec's last section).
+
+### Update check
+- [x] On the first start of each day, a release build asks GitHub for the latest release and, when it is newer, names it on the footer rule and shows the upgrade command on the Menu; `update_check = false` turns it off. On `main`, unreleased.
 
 ## Later (out of v1)
 
