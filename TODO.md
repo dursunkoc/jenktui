@@ -4,7 +4,7 @@ Work left for jenktui v1, then known gaps and ideas for later. Tick items off as
 
 ## Release status
 
-`v0.5.0` is the current release (preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications) (six archives plus `checksums.txt`), CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
+`v0.6.0` is the current release (`token_command` and the daily update check; `v0.5.0` added preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications) (six archives plus `checksums.txt`), CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
 
 - [x] Push, and CI green on every commit pushed so far.
 - [x] Release setup: `jenktui --version`, `.goreleaser.yaml`, `.github/workflows/release.yml`; the first release ran successfully.
@@ -124,11 +124,11 @@ This reverses "abort and rerun" being out of v1 (see HANDOFF, settled decisions)
 - [x] Reading the API token from a command: decided on 2026-12-08, `token_command` only (no environment variable, jenktui writes no store), on macOS, Linux and Windows. Spec: [docs/spec-token-command.md](docs/spec-token-command.md).
 
 ### Token command
-- [x] Implement [docs/spec-token-command.md](docs/spec-token-command.md), with macOS and Windows CI runners. Merged into `main` on 2026-12-08 (unreleased), with the docs; the wiki has the per-platform text (Getting Started, Configuration, Troubleshooting).
+- [x] Implement [docs/spec-token-command.md](docs/spec-token-command.md), with macOS and Windows CI runners. Merged into `main` on 2026-12-08 and released in `v0.6.0`, with the docs; the wiki has the per-platform text (Getting Started, Configuration, Troubleshooting).
 - [ ] Manual check on each platform (the spec's last section).
 
 ### Update check
-- [x] On the first start of each day, a release build asks GitHub for the latest release and, when it is newer, names it on the footer rule and shows the upgrade command on the Menu; `update_check = false` turns it off. On `main`, unreleased.
+- [x] On the first start of each day, a release build asks GitHub for the latest release and, when it is newer, names it on the footer rule and shows the upgrade command on the Menu; `update_check = false` turns it off. Released in `v0.6.0`.
 
 ## Later (out of v1)
 
