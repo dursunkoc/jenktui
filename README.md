@@ -94,6 +94,8 @@ go install github.com/dursunkoc/jenktui@latest
 
 or build from a checkout with `go build -o jenktui .`. `jenktui --version` prints the version; while the app runs it is shown at the right end of the line above the key bar.
 
+**Staying up to date.** On the first start of each day, a release build of jenktui asks GitHub (`api.github.com`, no login, nothing about you or your Jenkins is sent) for the latest release. When a newer one exists, the line above the key bar says so (`v0.5.0 → v0.6.0 available`) on every screen for the rest of that run, and the menu shows how to upgrade: `brew upgrade jenktui` for Homebrew, the `go install` line for Go, the install script for an install-script install, or the releases page otherwise (Windows included). The check runs in the background and never delays the start; if GitHub cannot be reached it is tried again on the next start. Builds that are not releases (`dev`) never check. To turn it off, set `update_check = false` in `config.toml`. The day of the last check is kept in `update-check` in the config directory.
+
 ## Quick start
 
 1. Run `jenktui`. On first run, if there is no config file, it asks for your Jenkins URL and an optional parent job and writes `config.toml` for you.
@@ -117,6 +119,7 @@ username = "me"            # optional; prefills the login screen; "Remember me" 
 insecure_skip_verify = false
 branch_filter = ["main", "release/*"]   # optional; globs for Multibranch branch names
 notify = "failures"      # "failures" (default), "all" or "off": bell and desktop notification when a build you watched finishes
+# update_check = false   # optional; turns off the daily check for a newer release
 # token_command = ["secret-tool", "lookup", "service", "jenkins"]   # optional; a command that prints the API token
 ```
 

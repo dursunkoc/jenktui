@@ -804,3 +804,31 @@ func TestLoginWithoutCommandIsUnchanged(t *testing.T) {
 		t.Fatalf("msg=%q", l.msg)
 	}
 }
+
+// A newer release on the Session is shown under the menu with the command,
+// wrapped at a space (never cut) when the terminal is narrower than it.
+func TestMenuShowsUpdate(t *testing.T) {
+	m, sess := startMenu("")
+	if strings.Contains(ansi.Strip(m.View()), "available") {
+		t.Fatal("update notice without an update")
+	}
+	cmd := "curl -fsSL https://raw.githubusercontent.com/dursunkoc/jenktui/main/install.sh | sh"
+	sess.Update = &core.UpdateAvailable{Latest: "v0.6.0", Hint: cmd}
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "jenktui v0.6.0 is available. To upgrade, run:") ||
+		!strings.Contains(strings.Join(strings.Fields(v), " "), cmd) {
+		t.Fatalf("update notice missing:\n%s", v)
+	}
+	if !strings.Contains(v, "install.sh |") || strings.Contains(v, "…") {
+		t.Fatalf("command not wrapped after the pipe:\n%s", v)
+	}
+	for _, l := range strings.Split(v, "\n") {
+		if lipgloss.Width(l) > 80 {
+			t.Fatalf("line wider than the terminal: %q", l)
+		}
+	}
+	sess.Update.Hint = "https://github.com/dursunkoc/jenktui/releases/latest"
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Get it from:") {
+		t.Fatalf("download wording missing:\n%s", v)
+	}
+}

@@ -486,3 +486,57 @@ func TestRouterVersionOnRule(t *testing.T) {
 		t.Fatalf("no version: rule = %q", got)
 	}
 }
+
+// An UpdateAvailable message goes on the Session, not to the screen, and the
+// rule names the newer release after the version, down to the narrowest
+// terminal the app draws on.
+func TestRouterUpdateAvailable(t *testing.T) {
+	sess := &Session{}
+	f := &fake{name: "a"}
+	r := NewRouter(sess, f)
+	r.Version = "v0.5.0"
+	r.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	r.Update(UpdateAvailable{Latest: "v0.6.0", Hint: "brew upgrade jenktui"})
+	if sess.Update == nil || sess.Update.Latest != "v0.6.0" || sess.Update.Hint != "brew upgrade jenktui" {
+		t.Fatalf("session update = %+v", sess.Update)
+	}
+	for _, m := range f.got {
+		if _, ok := m.(UpdateAvailable); ok {
+			t.Fatal("UpdateAvailable reached the screen")
+		}
+	}
+	ruleRow := func() string {
+		lines := strings.Split(ansi.Strip(r.View()), "\n")
+		return lines[len(lines)-2]
+	}
+	if got := ruleRow(); !strings.HasSuffix(got, "─ v0.5.0 → v0.6.0 available ─") || lipgloss.Width(got) != 80 {
+		t.Fatalf("rule = %q (width %d)", got, lipgloss.Width(got))
+	}
+	r.Update(tea.WindowSizeMsg{Width: MinWidth, Height: 24})
+	if got := ruleRow(); !strings.HasSuffix(got, "─ v0.5.0 → v0.6.0 available ─") {
+		t.Fatalf("narrowest rule = %q", got)
+	}
+}
+
+// Startup runs beside the root screen's Init.
+func TestRouterStartupRuns(t *testing.T) {
+	type ran struct{}
+	r := NewRouter(&Session{}, &fake{name: "a"})
+	r.Startup = func() tea.Msg { return ran{} }
+	msg := r.Init()()
+	batch, ok := msg.(tea.BatchMsg)
+	if !ok {
+		batch = tea.BatchMsg{func() tea.Msg { return msg }}
+	}
+	found := false
+	for _, c := range batch {
+		if c != nil {
+			if _, ok := c().(ran); ok {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("Startup did not run")
+	}
+}

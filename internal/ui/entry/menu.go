@@ -105,7 +105,26 @@ func (m *Menu) View() string {
 	if m.notice != "" {
 		body += "\n\n" + m.th.WarnTxt.Render(ansi.Truncate(m.notice, noticeWidth, "…"))
 	}
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, m.th.Box.Render(body))
+	view := m.th.Box.Render(body)
+	if u := m.sess.Update; u != nil {
+		view = lipgloss.JoinVertical(lipgloss.Center, view, "", m.updateView(*u))
+	}
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
+}
+
+// updateView tells the user a newer release exists and how to get it, under
+// the menu box. A command too wide for the terminal is wrapped at spaces,
+// never cut: the install script's breaks after "|", so pasting both lines
+// still runs it.
+func (m *Menu) updateView(u core.UpdateAvailable) string {
+	w := max(m.width, 20)
+	how := "To upgrade, run:"
+	if strings.HasPrefix(u.Hint, "http") {
+		how = "Get it from:"
+	}
+	return lipgloss.JoinVertical(lipgloss.Center,
+		m.th.WarnTxt.Render(ansi.Truncate("jenktui "+u.Latest+" is available. "+how, w, "…")),
+		ansi.Wordwrap(u.Hint, w, ""))
 }
 
 // Busy is true while a command-line Collection is being opened.

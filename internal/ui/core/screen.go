@@ -31,6 +31,17 @@ type Session struct {
 	// Palette builds the jump palette `ctrl+p` opens (nil before login, which
 	// turns the key off). The Router calls it, so core imports no screens.
 	Palette func() Screen
+	// Update is set by the Router when an UpdateAvailable message arrives:
+	// a newer release exists. nil when there is none or nothing was checked.
+	Update *UpdateAvailable
+}
+
+// UpdateAvailable says a newer jenktui release exists. The Router keeps it on
+// the Session (the Menu shows it) and adds Latest to the footer rule; it is
+// never passed to a screen.
+type UpdateAvailable struct {
+	Latest string // the newer release, such as "v0.6.0"
+	Hint   string // the command or page that upgrades this install
 }
 
 // Screen is one page of the app. Update returns the (possibly new) Screen

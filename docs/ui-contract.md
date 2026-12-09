@@ -14,7 +14,7 @@ type Screen interface {
 }
 ```
 
-The Router draws the title bar (row 1) and a footer: a full-width rule and, under it, the help bar (last row). The rule ends with the running version (`Router.Version`, set in `main.go` from `version.Short()`: `v0.3.0`, or `dev` for a non-release build), as `──── v0.3.0 ─`, on every screen; it is left out when it would take more than a third of the width. `View` renders only the body area, which is 3 rows shorter than the terminal.
+The Router draws the title bar (row 1) and a footer: a full-width rule and, under it, the help bar (last row). The rule ends with the running version (`Router.Version`, set in `main.go` from `version.Short()`: `v0.3.0`, or `dev` for a non-release build), as `──── v0.3.0 ─`, on every screen; it is left out when it would take more than a third of the width. When `Session.Update` is set (below), the newer release follows in the warning colour, `──── v0.5.0 → v0.6.0 available ─`, unless that label would take more than half the width. `View` renders only the body area, which is 3 rows shorter than the terminal.
 
 ```go
 type Subtitler interface { Subtitle() string } // optional
@@ -34,7 +34,8 @@ The help bar never runs past the terminal width: keys that do not fit are droppe
 ## Session
 
 ```go
-type Session struct { Config config.Config; Client JenkinsClient; StartCollection string; Palette func() Screen }
+type Session struct { Config config.Config; Client JenkinsClient; StartCollection string; Palette func() Screen; Update *UpdateAvailable }
+type UpdateAvailable struct { Latest, Hint string } // a newer release, and the command or page that upgrades this install
 type JenkinsClient interface { // implemented by *jenkins.Client
     Ping(ctx context.Context) (string, error)
     ListJobs(ctx context.Context, parent string) ([]jenkins.Job, error)
@@ -79,6 +80,9 @@ Neither Splash nor Login implements `Busy()` or `core.Pauser`: `Ctrl+P` is not r
 | `Pop{}` | pop (no-op at root) |
 | `Replace{Screen}` | swap top (e.g. splash -> login); if the screen is already lower in the stack (same pointer) the screens above it are dropped and it becomes the top, so it is never on the stack twice |
 | `Quit{}` | exit program |
+| `UpdateAvailable{Latest, Hint}` | kept as `Session.Update` and shown on the footer rule; never passed to a screen. The Menu shows it under its box, `Hint` wrapped at spaces and never cut |
+
+`Router.Startup` (a `tea.Cmd`, nil for none) runs once, batched with the root screen's `Init`, for background work that belongs to no screen. `main.go` sets it to the daily update check (`internal/update`), which yields `UpdateAvailable` or nothing.
 
 `ctrl+p` (`KeyJump`) is handled by the Router on every screen, before the screen sees it: it pushes the screen `Session.Palette()` returns (nil before login, which turns the key off; `entry.Deps.Palette` sets it at login), unless the top screen implements the marker `core.PaletteScreen`, so there is never a palette over a palette. Do not infer "a text field has focus" from `FullHelp() == nil`; no text widget binds `ctrl+p` (do not enable `textinput` suggestions or use `textarea`: they bind it). The palette is `internal/ui/palette`: Collections (`◆ name`), Parameter Presets (`<job> ▸ <preset>`, after the Collections and before the jobs, names sorted case-insensitively, jobs in catalog order) and catalog jobs in the list widget; `Enter` on a Collection runs `Deps.OpenCollection` (the `resolveCollection` path of `jenktui [collection]`, with `opening <name>…` and cancel-on-key) and `Replace`s the palette with its Run Monitor, on a preset row `Replace`s it with `Deps.OpenPreset(job, preset)` (a `core.PresetOpener`: the Trigger with the preset chosen, builds going to the Selection Run Monitor; `Esc` from there returns to the screen below the palette), on a job `Replace`s it with the Job Catalog started with `catalog.WithFilter`; the filter matches the job and the preset; `Deps.Presets` (job full name to preset names; main.go adapts `config.PresetFile.ListAll`) is read in its own command every time the palette opens, presets of a job not in the loaded catalog are hidden (so none show until the catalog arrives) and a read error is a warning line (`presets unavailable: …`); `Esc` clears a non-empty filter, then pops. The Collections load in one command and the catalog in another, so the Collections show first (`loading jobs…` meanwhile; a catalog error is a warning line). The list is built with `widgets.Options{NoSelect: true}`: no checkbox column, `Space`, `a` and `n` do nothing.
 

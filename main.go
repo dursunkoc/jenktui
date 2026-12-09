@@ -25,6 +25,7 @@ import (
 	"github.com/dursunkoc/jenktui/internal/ui/presets"
 	"github.com/dursunkoc/jenktui/internal/ui/trigger"
 	"github.com/dursunkoc/jenktui/internal/ui/widgets"
+	"github.com/dursunkoc/jenktui/internal/update"
 	"github.com/dursunkoc/jenktui/internal/version"
 )
 
@@ -65,10 +66,36 @@ func main() {
 	core.ApplyColorEnv()
 	router := core.NewRouter(sess, entry.NewSplash(sess, newDeps(dir)))
 	router.Version = version.Short()
+	router.Startup = updateCheck(update.New(dir), filepath.Join(dir, "config.toml"), router.Version, update.HintForThisBinary)
 	p := tea.NewProgram(router, tea.WithAltScreen(), tea.WithReportFocus())
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+}
+
+// updateCheck returns the command that looks for a newer release on the
+// first start of the day and yields core.UpdateAvailable when there is one.
+// It is nil for a build that is not a release. It yields nothing when
+// update_check = false, when today's check already ran, when the request
+// fails (the next start tries again) or when the running version is the
+// latest.
+func updateCheck(c update.Checker, configPath, current string, hint func() string) tea.Cmd {
+	if !update.Released(current) {
+		return nil
+	}
+	return func() tea.Msg {
+		if cfg, err := config.Load(configPath); err == nil && !cfg.UpdateCheckOn() {
+			return nil
+		}
+		if !c.Due() {
+			return nil
+		}
+		r, err := c.Check(context.Background(), current)
+		if err != nil || !r.Newer {
+			return nil
+		}
+		return core.UpdateAvailable{Latest: r.Latest, Hint: hint()}
 	}
 }
 

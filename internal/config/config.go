@@ -36,7 +36,13 @@ type Config struct {
 	// writes the same form back. Validate checks it with tokencmd.Parse;
 	// read it through TokenCmd.
 	TokenCommand any `toml:"token_command,omitempty"`
+	// UpdateCheck turns the daily check for a newer release on or off. nil
+	// (unset) means on; read it through UpdateCheckOn.
+	UpdateCheck *bool `toml:"update_check,omitempty"`
 }
+
+// UpdateCheckOn reports whether jenktui may look for a newer release.
+func (c *Config) UpdateCheckOn() bool { return c.UpdateCheck == nil || *c.UpdateCheck }
 
 // TokenCmd returns the parsed token_command, ready to run. ok is false when
 // token_command is unset. Validate (and so Load) has already checked it

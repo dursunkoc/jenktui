@@ -17,10 +17,13 @@ const chromeHeight = 3
 // Router is the root tea.Model. It owns a navigation stack and renders the
 // top screen between a title bar and a help bar.
 type Router struct {
-	Session       *Session
-	Theme         Theme
-	Help          Help
-	Version       string // shown at the right end of the footer rule; "" for none
+	Session *Session
+	Theme   Theme
+	Help    Help
+	Version string // shown at the right end of the footer rule; "" for none
+	// Startup runs once beside the root screen's Init, for background work
+	// such as the update check; nil for none.
+	Startup       tea.Cmd
 	stack         []Screen
 	helpOpen      bool // the help panel of a FullHelper screen is shown
 	width, height int
@@ -74,7 +77,7 @@ func (r *Router) push(s Screen) (tea.Model, tea.Cmd) {
 
 func (r *Router) setTop(s Screen) { r.stack[len(r.stack)-1] = s }
 
-func (r *Router) Init() tea.Cmd { return r.Top().Init() }
+func (r *Router) Init() tea.Cmd { return tea.Batch(r.Top().Init(), r.Startup) }
 
 func (r *Router) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
@@ -112,6 +115,11 @@ func (r *Router) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case Quit:
 		return r, tea.Quit
+	case UpdateAvailable:
+		if r.Session != nil {
+			r.Session.Update = &m
+		}
+		return r, nil
 	case Push:
 		return r.push(m.Screen)
 	case Replace:
@@ -217,14 +225,25 @@ func (r *Router) View() string {
 }
 
 // rule renders the full-width line above the help bar, with the Version near
-// its right end ("──── v0.3.0 ─"). The version is dropped when it would take
-// more than a third of the width.
+// its right end ("──── v0.3.0 ─"), followed by the newer release when one
+// exists ("──── v0.3.0 → v0.4.0 available ─"). The newer release is left out
+// when the label would take more than half the width, and the version when
+// it would take more than a third.
 func (r *Router) rule() string {
 	line := lipgloss.NewStyle().Foreground(r.Theme.Border)
-	label := " " + r.Version + " "
-	if r.Version == "" || 3*(lipgloss.Width(label)+1) > r.width {
+	if r.Version == "" {
 		return line.Render(strings.Repeat("─", r.width))
 	}
+	label := r.Theme.MutedTxt.Render(" " + r.Version + " ")
+	if 3*(lipgloss.Width(label)+1) > r.width {
+		return line.Render(strings.Repeat("─", r.width))
+	}
+	if u := r.Session; u != nil && u.Update != nil {
+		long := label + r.Theme.WarnTxt.Render("→ "+u.Update.Latest+" available ")
+		if 2*(lipgloss.Width(long)+1) <= r.width {
+			label = long
+		}
+	}
 	left := r.width - lipgloss.Width(label) - 1
-	return line.Render(strings.Repeat("─", left)) + r.Theme.MutedTxt.Render(label) + line.Render("─")
+	return line.Render(strings.Repeat("─", left)) + label + line.Render("─")
 }
