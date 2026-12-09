@@ -1,0 +1,28 @@
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_e193e550974f95 16,52
+  s_aff76465bbdc8f::t_e1a8bcd6320ef8 11,14
+TODO.md
+  s_aff76465bbdc8f::t_e193e550974f95 64
+  s_aff76465bbdc8f::t_e1a8bcd6320ef8 128
+docs/adr/0001-go-bubble-tea.md
+  s_aff76465bbdc8f::t_e193e550974f95 26
+  s_aff76465bbdc8f::t_6a59252e51cf7c 1-25,27-35
+docs/spec-token-command.md
+  s_aff76465bbdc8f::t_33518859ddea16 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "87603c2f6816f00c6d5e49ecf2c1f1a833a5e525",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
