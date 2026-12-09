@@ -61,7 +61,7 @@ Done: the owner ran this whole checklist against their real Jenkins on 2026-11-2
 
 ## Decisions you may want written down
 
-- [ ] An ADR for the stack choice (Go with Bubble Tea over Python with Textual). Rewriting later would be costly and the trade-off was real.
+- [x] An ADR for the stack choice (Go with Bubble Tea over Python with Textual): [docs/adr/0001-go-bubble-tea.md](docs/adr/0001-go-bubble-tea.md), with the owner's reasons (2026-12-10).
 
 ## v0.2
 
@@ -125,7 +125,7 @@ This reverses "abort and rerun" being out of v1 (see HANDOFF, settled decisions)
 
 ### Token command
 - [x] Implement [docs/spec-token-command.md](docs/spec-token-command.md), with macOS and Windows CI runners. Merged into `main` on 2026-12-08 and released in `v0.6.0`, with the docs; the wiki has the per-platform text (Getting Started, Configuration, Troubleshooting).
-- [ ] Manual check on each platform (the spec's last section).
+- [x] Manual check on each platform (the spec's last section): done by the owner on 2026-12-09, passed.
 
 ### Update check
 - [x] On the first start of each day, a release build asks GitHub for the latest release and, when it is newer, names it on the footer rule and shows the upgrade command on the Menu; `update_check = false` turns it off. Released in `v0.6.0`.
