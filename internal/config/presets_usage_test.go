@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +55,8 @@ func TestPresetsMarkUsedOnlyNamedJobs(t *testing.T) {
 		t.Fatalf("not RFC 3339 in file:\n%s", raw)
 	}
 	fi, _ := os.Stat(p.Path)
-	if fi.Mode().Perm() != 0o600 {
+	// Windows has no Unix permission bits: Go reports 0666 for any writable file.
+	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", fi.Mode())
 	}
 }
