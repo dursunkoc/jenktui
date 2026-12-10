@@ -1,0 +1,50 @@
+internal/ui/monitor/monitor.go
+  s_aff76465bbdc8f::t_fa293ec75445a1 80-85,87,103,135,137,141,143,156,162,166-167,186,209,214,730
+  s_aff76465bbdc8f::t_0a401b37a86877 86
+  s_aff76465bbdc8f::t_d96bc8fef3699e 553-555
+internal/ui/monitor/abort.go
+  s_aff76465bbdc8f::t_fa293ec75445a1 70
+internal/ui/monitor/display.go
+  s_aff76465bbdc8f::t_fa293ec75445a1 17,19
+internal/ui/monitor/logview.go
+  s_aff76465bbdc8f::t_fa293ec75445a1 105,110
+internal/ui/monitor/logsave.go
+  s_aff76465bbdc8f::t_fa293ec75445a1 23,217
+internal/ui/monitor/monitor_test.go
+  s_aff76465bbdc8f::t_50626ff39e5e15 1347-1359
+  s_aff76465bbdc8f::t_610e54dc253090 100,112
+TODO.md
+  s_aff76465bbdc8f::t_50626ff39e5e15 46-47,50
+internal/ui/monitor/seams_test.go
+  s_aff76465bbdc8f::t_17aa01e079592c 189,191,194-199
+  s_aff76465bbdc8f::t_3d7a2a6aaa1bd1 200
+internal/ui/monitor/history.go
+  s_aff76465bbdc8f::t_c0b1d9e343e920 116,142
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_f0f83971f7d729 146
+internal/ui/monitor/seams.go
+  s_aff76465bbdc8f::t_f0f83971f7d729 29,111-112
+internal/ui/monitor/rerun.go
+  s_aff76465bbdc8f::t_fa293ec75445a1 64
+internal/ui/monitor/testreport.go
+  s_aff76465bbdc8f::t_fa293ec75445a1 40,143
+  s_aff76465bbdc8f::t_d96bc8fef3699e 187,189
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_517aa74cf93440 16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "38dcdcc506659539725aed0b293a55d688d54e28",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
