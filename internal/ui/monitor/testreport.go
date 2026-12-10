@@ -37,7 +37,7 @@ type buildKey struct {
 // countsEntry is what is known about a build's test counts. have is false
 // while the fetch is in flight or when the build has no report.
 type countsEntry struct {
-	epoch int // the monitor epoch the fetch started in; an older one counts as lost
+	epoch seq // the monitor epoch the fetch started in; an older one counts as lost
 	have  bool
 	rep   jenkins.TestReport
 }
@@ -140,7 +140,7 @@ func (m *model) reportKey() tea.Cmd {
 }
 
 type reportDone struct {
-	epoch int
+	epoch seq
 	key   buildKey
 	rep   jenkins.TestReport
 	err   error
@@ -184,9 +184,9 @@ var (
 
 func (o *reportOverlay) keys() []key.Binding {
 	if o.detail {
-		return []key.Binding{core.KeyUp, core.KeyDown, keyReportList}
+		return []key.Binding{core.KeyUp, core.KeyDown, keyReportList, core.KeyQuit}
 	}
-	return []key.Binding{core.KeyUp, core.KeyDown, keyReportTrace, keyReportBack}
+	return []key.Binding{core.KeyUp, core.KeyDown, keyReportTrace, keyReportBack, core.KeyQuit}
 }
 
 func (o *reportOverlay) page() int {

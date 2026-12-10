@@ -102,12 +102,12 @@ type logView struct {
 
 type (
 	logMsg struct {
-		gen   int
+		gen   seq
 		start int64
 		chunk jenkins.LogChunk
 		err   error
 	}
-	logTickMsg struct{ gen int }
+	logTickMsg struct{ gen seq }
 )
 
 // openLog starts the log view of the selected row's build: the whole console

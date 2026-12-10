@@ -67,7 +67,7 @@ func (m *model) abortKey() tea.Cmd {
 // abortDone is the result of a stop or cancel. A result that arrives after
 // the monitor was left is dropped: nothing is left waiting for it.
 type abortDone struct {
-	epoch int
+	epoch seq
 	err   error
 }
 

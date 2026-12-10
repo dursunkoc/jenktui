@@ -186,12 +186,17 @@ func TestOverlaySeam(t *testing.T) {
 	if m.View() != "OVERLAY" || len(m.Keys()) != 1 || m.FullHelp() != nil {
 		t.Fatal("overlay draws, lists its keys, hides full help")
 	}
-	if _, cmd := m.Update(runeKey('q')); cmd != nil || m.overlay == nil {
-		t.Fatal("q goes to the overlay, not Quit")
-	}
+	m.Update(runeKey('x'))
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if m.overlay != nil || strings.Join(o.keysSeen, ",") != "q,esc" {
+	if m.overlay != nil || strings.Join(o.keysSeen, ",") != "x,esc" {
 		t.Fatalf("done closes it: %v", o.keysSeen)
+	}
+	// q quits from the overlay, as from the log and every screen
+	m.overlay = o
+	if _, cmd := m.Update(runeKey('q')); cmd == nil {
+		t.Fatal("q in the overlay: no command")
+	} else if _, ok := cmd().(core.Quit); !ok || len(o.keysSeen) != 2 {
+		t.Fatalf("q in the overlay must quit, not reach it: %v", o.keysSeen)
 	}
 	// confirm sits above the overlay
 	m.overlay = o

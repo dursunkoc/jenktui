@@ -97,7 +97,7 @@ var t0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 type sched struct {
 	d   time.Duration
-	gen int
+	gen seq
 }
 
 // clock is a test clock shared by the model.
@@ -109,7 +109,7 @@ func (c *clock) now() time.Time { return c.t }
 
 func wire(m *model) *[]sched {
 	var rec []sched
-	m.schedule = func(d time.Duration, gen int) tea.Cmd {
+	m.schedule = func(d time.Duration, gen seq) tea.Cmd {
 		rec = append(rec, sched{d, gen})
 		return func() tea.Msg { return nil }
 	}
@@ -1342,5 +1342,18 @@ func TestStageLogLooksUpStepsOfAStageWithoutChildren(t *testing.T) {
 	m.Update(pressKey(m, 'l')())
 	if v = ansi.Strip(m.View()); !strings.Contains(v, "own node") {
 		t.Fatalf("no steps => the stage's own node:\n%s", v)
+	}
+}
+
+// Every monitor counts from its own range of 64-bit values, on any platform,
+// so a late message of one monitor never matches a guard of another.
+func TestMonitorsCountFromTheirOwnRanges(t *testing.T) {
+	a, _, _ := newColl(&fakeClient{}, []string{"a"}, nil)
+	b, _, _ := newColl(&fakeClient{}, []string{"a"}, nil)
+	if d := b.gen - a.gen; d < seqRange {
+		t.Fatalf("second monitor starts %d after the first, want at least %d", d, seqRange)
+	}
+	if a.gen == 0 || a.gen%seqRange != 0 || a.epoch != a.gen || a.logGen != a.gen {
+		t.Fatalf("counters do not start at the monitor's base: gen %d epoch %d logGen %d", a.gen, a.epoch, a.logGen)
 	}
 }

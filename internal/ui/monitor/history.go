@@ -113,7 +113,7 @@ func (m *model) fetchHistory(st runState) tea.Cmd {
 		return nil
 	}
 	if m.md.histBusy == nil {
-		m.md.histBusy = map[buildKey]int{}
+		m.md.histBusy = map[buildKey]seq{}
 	}
 	m.md.histBusy[k] = m.epoch
 	timeout := m.deps.PollTimeout
@@ -139,7 +139,7 @@ func (m *model) fetchContext(st runState) tea.Cmd {
 		return nil
 	}
 	if m.md.ctxBusy == nil {
-		m.md.ctxBusy = map[buildKey]int{}
+		m.md.ctxBusy = map[buildKey]seq{}
 	}
 	m.md.ctxBusy[k] = m.epoch
 	timeout, running := m.deps.PollTimeout, st.phase != phFinished

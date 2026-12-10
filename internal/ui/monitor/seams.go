@@ -26,7 +26,7 @@ import (
 //     last body line; key handles it before anything else. The yes cmd runs
 //     later, so capture the job and build number when asking, not when it runs.
 //   - overlay (MA3, failed tests): a modal that replaces the body and takes
-//     every key until its key method reports it is done.
+//     every key but q (which quits) until its key method reports it is done.
 //   - mdState / md (MD) and maState / ma (MA): per-lane state on the model.
 //     runState is replaced whole by every poll result, so feature data keyed
 //     by job and build number lives in md or ma, never on runState.
@@ -108,7 +108,8 @@ func (m *model) confirmKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 // overlay is a modal screen part drawn instead of the body. It receives every
-// key; done reports that it should be closed.
+// key but q, which quits the app as on every screen; done reports that it
+// should be closed.
 type overlay interface {
 	view(w, h int) string
 	key(msg tea.KeyMsg) (cmd tea.Cmd, done bool)

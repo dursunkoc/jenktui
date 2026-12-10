@@ -61,7 +61,7 @@ func (m *model) rerunKey() tea.Cmd {
 // rerunLoaded is the build's parameters. A result that arrives after the
 // monitor was left is dropped.
 type rerunLoaded struct {
-	epoch  int
+	epoch  seq
 	job    string
 	params []jenkins.BuildParam
 	err    error

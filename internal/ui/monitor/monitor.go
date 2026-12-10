@@ -77,6 +77,14 @@ type Run struct {
 // monitorSeq numbers the monitors of the process.
 var monitorSeq atomic.Int64
 
+// seq is a monitor counter: generations, epochs, log generations and row
+// revisions. It is 64 bits on every platform, so each monitor's range
+// (seqRange values from its own base) fits even where int is 32 bits.
+type seq int64
+
+// seqRange is how many values of each counter a monitor has to itself.
+const seqRange seq = 1 << 32
+
 type phase int
 
 const (
@@ -92,7 +100,7 @@ const (
 
 type runState struct {
 	run         Run
-	rev         int       // unique per row creation; drops results for replaced rows
+	rev         seq       // unique per row creation; drops results for replaced rows
 	triggered   bool      // started from a Trigger (queue ref resolved), not just observed
 	at          time.Time // when this row was created; lower bound for the last-build fallback
 	lastPolled  time.Time
@@ -124,15 +132,15 @@ func (s runState) pollable() bool {
 
 // Messages.
 type (
-	tickMsg   struct{ gen int }
+	tickMsg   struct{ gen seq }
 	resultMsg struct {
-		gen int
+		gen seq
 		st  runState
 	}
 	stagesMsg struct {
-		epoch  int
+		epoch  seq
 		job    string
-		rev    int
+		rev    seq
 		num    int
 		stages []jenkins.Stage
 		err    error
@@ -145,18 +153,18 @@ type model struct {
 	name        string
 	names       map[string]core.JobName // how known jobs are shown (SetNames)
 	runs        []runState
-	revs        int
+	revs        seq
 	triggered   time.Time
 	hideSuccess bool
 	cursor      int // index into the visible rows
 	details     bool
 	log         *logView // the console log over the details view, when open
-	logGen      int      // bumped when a log opens or closes; drops stale log messages
+	logGen      seq      // bumped when a log opens or closes; drops stale log messages
 	stageCur    int      // highlighted line (stage or parallel child) in the details view
 	w, h        int
 
-	gen     int          // bumped on every poll cycle start and on exit; stale msgs are dropped
-	epoch   int          // bumped on exit; guards detail stage fetches
+	gen     seq          // bumped on every poll cycle start and on exit; stale msgs are dropped
+	epoch   seq          // bumped on exit; guards detail stage fetches
 	modal   bool         // the running cycle is behind the first-load modal
 	pending int          // results outstanding in the current cycle
 	load    core.Loading // spinner; active exactly while pending > 0
@@ -175,7 +183,7 @@ type model struct {
 	md mdState // lane MD feature data (never on runState)
 	ma maState // lane MA feature data (never on runState)
 
-	schedule func(d time.Duration, gen int) tea.Cmd     // injectable for tests
+	schedule func(d time.Duration, gen seq) tea.Cmd     // injectable for tests
 	after    func(d time.Duration, msg tea.Msg) tea.Cmd // delayed message (flash expiry); injectable for tests
 }
 
@@ -198,12 +206,12 @@ func newBase(deps Deps, name string) *model {
 	// Every monitor counts generations, epochs, log generations and row
 	// revisions from its own range, so a late message of one monitor can never
 	// match a guard of another (the Router delivers to whichever is on top).
-	base := int(monitorSeq.Add(1)) << 32
+	base := seq(monitorSeq.Add(1)) * seqRange
 	m.gen, m.epoch, m.logGen, m.revs = base, base, base, base
 	m.hooks.result, m.hooks.detailsOpen = m.onResult, m.onDetailsOpen
 	m.initHooks() // MD registers its detail sections there; MA registers its own below this line
 	m.addDetailSection(m.testSection)
-	m.schedule = func(d time.Duration, gen int) tea.Cmd {
+	m.schedule = func(d time.Duration, gen seq) tea.Cmd {
 		return tea.Tick(d, func(time.Time) tea.Msg { return tickMsg{gen} })
 	}
 	m.after = func(d time.Duration, msg tea.Msg) tea.Cmd {
@@ -542,7 +550,9 @@ func (m *model) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 }
 
 func (m *model) key(msg tea.KeyMsg) (core.Screen, tea.Cmd) {
-	if m.overlay != nil && m.confirm == nil {
+	// q quits from the overlay as it does from the log and every screen: no
+	// overlay has a text field that could want it.
+	if m.overlay != nil && m.confirm == nil && !key.Matches(msg, core.KeyQuit) {
 		cmd, done := m.overlay.key(msg)
 		if done {
 			m.overlay = nil
@@ -717,7 +727,7 @@ func (m *model) finishLoad() {
 	}
 }
 
-func (m *model) pollCmd(gen int, st runState, detail bool) tea.Cmd {
+func (m *model) pollCmd(gen seq, st runState, detail bool) tea.Cmd {
 	client, timeout, trig := m.deps.Client, m.deps.PollTimeout, st.at
 	if trig.IsZero() {
 		trig = m.triggered

@@ -43,11 +43,11 @@ Done: the owner ran this whole checklist against their real Jenkins on 2026-11-2
 
 ## Tech debt
 
-- [ ] Screens that load or post without being a `core.Pauser` report `Busy()` so `Ctrl+P` waits; a new screen with an async one-shot request must do the same (see `docs/ui-contract.md`).
-- [ ] Monitor counters use per-monitor ranges (`base << 32`), which assumes a 64-bit `int`; releases build only amd64 and arm64.
+- [x] Screens that load or post without being a `core.Pauser` report `Busy()` so `Ctrl+P` waits; a new screen with an async one-shot request must do the same. Now a standing convention (HANDOFF "Covered screens", `docs/ui-contract.md`). Audited on 2026-12-10: every screen with an async request is a `Busy`, a `Pauser` (Run Monitor, Overview), the palette itself, or shown before login, when `Ctrl+P` is off.
+- [x] Monitor counters use per-monitor ranges (`base << 32`), which assumed a 64-bit `int`. They are now the `seq` type (`int64`) on every platform; `go vet` passes for `linux/386`.
 
 - [x] Replies reach only the top screen, so a screen pushed over the Run Monitor (for example a `Ctrl+P` palette, CORE4) would swallow its poll results and fetches without bumping its epoch: `pending` would never reach zero and lost-reply detection would not fire. Bump the monitor's epoch when covering it, or forward its messages. Also, two monitors could in theory accept each other's poll results if `gen`, job and `rev` match.
-- [ ] In the test report overlay `q` does not quit, while in the log view it does; pick one rule.
+- [x] In the test report overlay `q` did not quit, while in the log view it does. The rule is now: `q` quits everywhere except while a text field takes it (the log's find and go-to prompts, filters, name inputs); the overlay lists it in its help bar.
 
 - [x] `trigger.go` and `control.go` each have their own POST-with-crumb loop; extract a shared helper (plan: CORE5).
 - [x] Under a Multibranch `parent_job`, a job the Run Monitor or trigger screen has no name for falls back to `core.RelName` and shows the encoded branch (`feature%2Fx`).

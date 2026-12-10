@@ -20,7 +20,7 @@ import (
 // logSavedMsg is the result of saving the log (S). It is dropped when the log
 // it belongs to was closed or replaced (logGen moved on).
 type logSavedMsg struct {
-	gen  int
+	gen  seq
 	path string
 	err  error
 }
@@ -214,7 +214,7 @@ func displayPath(path string, max int) string {
 // (the title-row status line is hidden while the log is open) and is dropped
 // when the log it belongs to was closed or replaced.
 type logSysDone struct {
-	gen  int
+	gen  seq
 	text string
 	err  error
 }
