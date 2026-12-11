@@ -464,7 +464,7 @@ func (l *List) View() string {
 		switch {
 		case branchCol && hasBadge(it):
 			rw[1] = w[1]
-			pad = lt.total(rw)
+			pad = lt.Total(rw)
 		case branchCol && it.Branch != "":
 			// nothing after it: no need to cut or pad
 			rw[1] = max(w[1], lipgloss.Width(it.Branch))

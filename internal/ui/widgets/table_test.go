@@ -160,3 +160,42 @@ func TestTableColumnsStartAtTheSameScreenColumn(t *testing.T) {
 		}
 	}
 }
+
+func TestTableRowNeverEndsInSpaces(t *testing.T) {
+	tb := Table{Columns: []Column{{Title: "A"}, {Title: "N", Align: Right}}, Gap: "  "}
+	w := []int{5, 4}
+	if got := tb.Row([]string{"ab", ""}, w); got != "ab" {
+		t.Errorf("empty right-aligned last cell: %q", got)
+	}
+	// a non-empty right-aligned cell keeps its left padding
+	if got := tb.Row([]string{"ab", "7"}, w); got != "ab        7" {
+		t.Errorf("right-aligned last cell: %q", got)
+	}
+}
+
+func TestTableTotalIsTheDrawnWidth(t *testing.T) {
+	tb := Table{Columns: []Column{{}, {}, {}}, Gap: "  "}
+	if got := tb.Total([]int{5, 0, 3}); got != 10 {
+		t.Errorf("total = %d, want 10", got)
+	}
+	if got := tb.Total([]int{0, 0, 3}); got != 3 {
+		t.Errorf("total = %d, want 3", got)
+	}
+	if got := tb.Total([]int{0, 0, 0}); got != 0 {
+		t.Errorf("total = %d, want 0", got)
+	}
+}
+
+func TestTableHideWithMinShrinksThenDrops(t *testing.T) {
+	tb := Table{Gap: " ", Columns: []Column{{}, {Hide: true, Min: 4, Shrink: 1}}}
+	rows := [][]string{{"aaaa", "bbbbbbbbbb"}}
+	if got, want := tb.Widths(rows, 12), []int{4, 7}; !slices.Equal(got, want) {
+		t.Errorf("widths = %v, want %v", got, want)
+	}
+	if got, want := tb.Widths(rows, 9), []int{4, 4}; !slices.Equal(got, want) {
+		t.Errorf("at Min: widths = %v, want %v", got, want)
+	}
+	if got, want := tb.Widths(rows, 8), []int{4, 0}; !slices.Equal(got, want) {
+		t.Errorf("below Min: widths = %v, want %v", got, want)
+	}
+}
