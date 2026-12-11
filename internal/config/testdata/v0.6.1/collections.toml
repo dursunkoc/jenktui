@@ -1,0 +1,16 @@
+# Flat entries (before folders existed) and nested folders.
+[[collection]]
+name = "nightly"
+jobs = ["team/api/build", "team/web/build"]
+
+[[collection]]
+name = "backend"
+jobs = ["team/api/deploy"]
+
+[[collection.folder]]
+name = "develop"
+jobs = ["team/app/feature%2Fx", "team/app/release%2F1.0"]
+
+[[collection.folder.folder]]
+name = "hotfixes"
+jobs = ["team/app/hotfix%2Fy"]

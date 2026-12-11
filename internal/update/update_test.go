@@ -18,6 +18,10 @@ func TestNewer(t *testing.T) {
 		{"v0.6.0", "v0.5.0", true},
 		{"v0.5.1", "v0.5.0", true},
 		{"v1.0.0", "v0.9.9", true},
+		{"v1.0.0", "v0.6.1", true},  // the 1.0.0 upgrade
+		{"v1.0.1", "v1.0.0", true},  // and the first patch after it
+		{"v1.0.0", "v1.0.0", false}, // up to date
+		{"v0.6.1", "v1.0.0", false}, // never "upgrade" backwards
 		{"v0.10.0", "v0.9.0", true}, // numbers, not text
 		{"v0.5.0", "v0.5.0", false},
 		{"v0.4.0", "v0.5.0", false},
@@ -32,7 +36,7 @@ func TestNewer(t *testing.T) {
 }
 
 func TestReleased(t *testing.T) {
-	for v, want := range map[string]bool{"v0.5.0": true, "dev": false, "v0.5.0-rc1": false, "0.5.0": false, "": false} {
+	for v, want := range map[string]bool{"v0.5.0": true, "v1.0.0": true, "v1.0.0-rc1": false, "dev": false, "v0.5.0-rc1": false, "0.5.0": false, "": false} {
 		if got := Released(v); got != want {
 			t.Errorf("Released(%q) = %v", v, got)
 		}

@@ -45,3 +45,14 @@ func TestResolveVersionOnly(t *testing.T) {
 		t.Errorf("dev build: got %q", v)
 	}
 }
+
+// goreleaser stamps {{ .Version }}, the tag without its "v": a v1.0.0 tag
+// gives "1.0.0", which is shown as v1.0.0.
+func TestReleaseTagStamp(t *testing.T) {
+	if v, _, _ := resolve("1.0.0", "", "", nil); v != "v1.0.0" {
+		t.Errorf("got %q", v)
+	}
+	if got := format("1.0.0", "abcdef1234567", "2027-01-05T10:00:00Z", nil); got != "jenktui v1.0.0 (commit abcdef1, built 2027-01-05)" {
+		t.Errorf("got %q", got)
+	}
+}

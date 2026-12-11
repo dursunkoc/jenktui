@@ -1,0 +1,7 @@
+jenkins_url = "https://jenkins.example.com"
+notify = "off"
+some_future_key = "ignored"
+another = 42
+
+[some_future_table]
+x = 1

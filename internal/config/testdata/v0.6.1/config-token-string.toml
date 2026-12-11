@@ -1,0 +1,2 @@
+jenkins_url = "https://jenkins.example.com"
+token_command = "pass show jenkins/token"

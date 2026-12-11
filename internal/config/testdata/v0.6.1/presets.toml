@@ -1,0 +1,15 @@
+[[preset]]
+job = "team/api/deploy"
+name = "staging deploy"
+last_used = "2026-12-01T09:30:00Z"
+
+[preset.values]
+ENV = "staging"
+DRY_RUN = "false"
+
+[[preset]]
+job = "team/app/feature%2Fx"
+name = "smoke"
+
+[preset.values]
+SUITE = "smoke"

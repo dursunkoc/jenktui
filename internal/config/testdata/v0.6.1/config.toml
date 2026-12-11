@@ -1,0 +1,10 @@
+# Written to the format of v0.6.1: every documented key.
+jenkins_url = "https://jenkins.example.com/"
+parent_job = "/team/"
+username = "me"
+ca_cert = "/etc/ssl/internal-ca.pem"
+insecure_skip_verify = true
+branch_filter = ["main", "release/*"]
+notify = "all"
+update_check = false
+token_command = ["secret-tool", "lookup", "service", "jenkins"]
