@@ -62,7 +62,7 @@ func TestPreviewGroupedByJobWhenSeveral(t *testing.T) {
 	h.keys("down") // Deploy
 	v := h.view()
 	for _, want := range []string{"a\n", "ENV = prod", "ONLYA = zz", "ENV = prod2", "ONLYB = true", "ENV = prod3"} {
-		if !strings.Contains(v, want) {
+		if !strings.Contains(squash(v), want) {
 			t.Fatalf("view missing %q:\n%s", want, v)
 		}
 	}
@@ -124,9 +124,9 @@ func TestCursorStartsOnNoPresetWhenNeverUsedOrUnreadable(t *testing.T) {
 
 func TestDigitsChooseAtOnce(t *testing.T) {
 	h := startWith(t, oneApp(oneJobStore()), "app")
-	h.wantView("0 No preset (start from the defaults)")
-	h.wantView("1 other")
-	h.wantView("2 staging")
+	h.wantView("0  No preset (start from the defaults)")
+	h.wantView("1  other")
+	h.wantView("2  staging")
 	h.keys("2")
 	h.wantView("Ready to trigger 1 job")
 	h.wantView("ENV = prod")
@@ -137,7 +137,7 @@ func TestDigitsChooseAtOnce(t *testing.T) {
 	// A digit past the list does nothing.
 	h = startWith(t, oneApp(oneJobStore()), "app")
 	h.keys("5")
-	h.wantView("2 staging")
+	h.wantView("2  staging")
 	h.wantNoView("Ready to trigger")
 }
 
@@ -151,7 +151,7 @@ func manyPresets(n int) *fakeStore {
 
 func TestMoreThanNinePresetsLaterOnesUnnumbered(t *testing.T) {
 	h := startWith(t, oneApp(manyPresets(12)), "app")
-	h.wantView("9 p09")
+	h.wantView("9  p09")
 	h.wantNoView("10 p10")
 	h.wantView("p10")
 	h.wantView("p12")

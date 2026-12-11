@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -103,9 +104,15 @@ func startWith(t *testing.T, d Deps, jobs ...string) *harness {
 
 func (h *harness) view() string { return h.s.View() }
 
+// squash collapses the padding before each "=" so content checks need not
+// know how wide a block's name column is. Alignment has its own tests.
+func squash(v string) string { return nameValuePad.ReplaceAllString(v, "$1 = ") }
+
+var nameValuePad = regexp.MustCompile(`(\S) += `)
+
 func (h *harness) wantView(sub string) {
 	h.t.Helper()
-	if v := h.view(); !strings.Contains(v, sub) {
+	if v := h.view(); !strings.Contains(squash(v), sub) {
 		h.t.Fatalf("view missing %q:\n%s", sub, v)
 	}
 }
@@ -162,7 +169,7 @@ func TestSingleJobFormSummaryConfirm(t *testing.T) {
 	h.keys("enter") // submit
 	h.wantView("Ready to trigger 1 job")
 	v := h.view()
-	if !strings.Contains(v, "BRANCH = main") || !strings.Contains(v, "PW = ••••") || strings.Contains(v, "hunter2") {
+	if !strings.Contains(squash(v), "BRANCH = main") || !strings.Contains(squash(v), "PW = ••••") || strings.Contains(v, "hunter2") {
 		t.Fatalf("summary:\n%s", v)
 	}
 	// esc goes back to the form, enter twice returns to summary.
@@ -225,7 +232,7 @@ func TestManyJobsCommonPerJobOverride(t *testing.T) {
 	h.wantView("Ready to trigger 2 job")
 	v := h.view()
 	for _, want := range []string{"ENV = qa", "ENV = prod", "ONLYA = x", "ONLYB = false", "V = 1", "V = 2"} {
-		if !strings.Contains(v, want) {
+		if !strings.Contains(squash(v), want) {
 			t.Errorf("summary missing %q:\n%s", want, v)
 		}
 	}
@@ -289,7 +296,7 @@ func TestSummaryEditJobWithOnlyCommonOverrides(t *testing.T) {
 	h.keys("qa", "enter")
 	h.wantView("Ready to trigger 2 job")
 	v := h.view()
-	if !strings.Contains(v, "ENV = qa") || !strings.Contains(v, "ENV = dev") {
+	if !strings.Contains(squash(v), "ENV = qa") || !strings.Contains(squash(v), "ENV = dev") {
 		t.Fatalf("summary:\n%s", v)
 	}
 	h.keys("y")
@@ -309,7 +316,7 @@ func TestSummaryEditEscLeavesValues(t *testing.T) {
 	h.wantView("b")
 	h.keys("zzz", "esc")
 	h.wantView("Ready to trigger 2 job")
-	if v := h.view(); strings.Contains(v, "zzz") || strings.Count(v, "ENV = dev") != 2 {
+	if v := h.view(); strings.Contains(v, "zzz") || strings.Count(squash(v), "ENV = dev") != 2 {
 		t.Fatalf("summary:\n%s", v)
 	}
 	// Reopening starts from the unchanged values, not the cancelled edit.

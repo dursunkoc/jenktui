@@ -10,7 +10,10 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
+	"github.com/dursunkoc/jenktui/internal/ui/widgets"
 )
 
 // Existing is a preset a rename must not collide with: its name and how its
@@ -41,8 +44,9 @@ const (
 )
 
 // Lines is the preview of values (parameter name -> value) for a job that
-// defines defs, one plain-text line each, sorted by parameter name and cut to
-// at most width runes (width <= 0 means no cut).
+// defines defs, one plain-text line each, sorted by parameter name and laid out by
+// Format (the "=" signs line up) and cut to at most width screen columns
+// (width <= 0 means no cut).
 //
 // Only values that differ from the default are listed. A password parameter
 // is always listed as "(asked when triggering)", whatever values holds. A
@@ -69,34 +73,35 @@ func Lines(defs []jenkins.ParamDef, values map[string]string, width int) []strin
 	}
 	sort.Strings(sorted)
 
-	var diff, pw []string
+	var diff, pw []Pair
 	for _, n := range sorted {
 		d, known := byName[n]
 		v, has := values[n]
 		switch {
 		case known && d.Type == "password":
-			pw = append(pw, cut(n+" = ", askedLater, "", width))
+			pw = append(pw, Pair{Name: n, Value: askedLater, Flag: ""})
 		case !has:
 		case !known:
-			diff = append(diff, cut(n+" = ", flat(v), notParameter, width))
+			diff = append(diff, Pair{Name: n, Value: flat(v), Flag: notParameter})
 		case d.Type == "choice" && !slices.Contains(d.Choices, v):
-			diff = append(diff, cut(n+" = ", flat(v), notChoice, width))
+			diff = append(diff, Pair{Name: n, Value: flat(v), Flag: notChoice})
 		case d.Type == "bool":
 			if !strings.EqualFold(v, "true") && !strings.EqualFold(v, "false") {
-				diff = append(diff, cut(n+" = ", flat(v), notChoice, width))
+				diff = append(diff, Pair{Name: n, Value: flat(v), Flag: notChoice})
 				continue
 			}
 			if v = strings.ToLower(v); v != strings.ToLower(d.Default) {
-				diff = append(diff, cut(n+" = ", v, "", width))
+				diff = append(diff, Pair{Name: n, Value: v, Flag: ""})
 			}
 		case v != d.Default:
-			diff = append(diff, cut(n+" = ", flat(v), "", width))
+			diff = append(diff, Pair{Name: n, Value: flat(v), Flag: ""})
 		}
 	}
+	out := Format(append(diff, pw...), width)
 	if len(diff) == 0 {
-		diff = []string{sameDefaults}
+		out = append([]string{sameDefaults}, out...)
 	}
-	return append(diff, pw...)
+	return out
 }
 
 // flat puts a value on one line; an empty one is shown as (empty).
@@ -107,17 +112,35 @@ func flat(v string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(v, "\r", ""), "\n", "⏎")
 }
 
-// cut joins head, value and flag, shortening the value with … so the line
-// fits width runes, keeping the flag. A line that still does not fit is cut
-// whole.
-func cut(head, value, flag string, width int) string {
-	line := head + value + flag
-	if width <= 0 || len([]rune(line)) <= width {
-		return line
+// Pair is one name = value line. Flag follows the value and is never cut.
+type Pair struct{ Name, Value, Flag string }
+
+// Format lays out pairs as "name = value" lines whose "=" signs line up.
+// The name column is as wide as the widest name, at most a third of width;
+// longer names are cut with …. Values (which may carry ANSI styling) are cut
+// with … to the rest of width, keeping the flag. width <= 0 means no cut.
+func Format(pairs []Pair, width int) []string {
+	nameW := 0
+	for _, p := range pairs {
+		nameW = max(nameW, lipgloss.Width(p.Name))
 	}
-	room := width - len([]rune(head)) - len([]rune(flag))
-	if room >= 2 {
-		return head + string([]rune(value)[:room-1]) + "…" + flag
+	if width > 0 {
+		nameW = min(nameW, max(width/3, 1))
 	}
-	return string([]rune(line)[:max(width-1, 0)]) + "…"
+	const sep = " = "
+	out := make([]string, 0, len(pairs))
+	for _, p := range pairs {
+		head := widgets.Cell(p.Name, nameW, widgets.Left) + sep
+		line := head + p.Value + p.Flag
+		if width > 0 && lipgloss.Width(line) > width {
+			room := width - lipgloss.Width(head) - lipgloss.Width(p.Flag)
+			if room >= 2 {
+				line = head + ansi.Truncate(p.Value, room, "…") + p.Flag
+			} else {
+				line = ansi.Truncate(line, width, "…")
+			}
+		}
+		out = append(out, line)
+	}
+	return out
 }
