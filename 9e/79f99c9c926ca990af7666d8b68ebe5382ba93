@@ -1,0 +1,35 @@
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_8fd5bf612660e2 83
+internal/jenkins/jenkinstest/server.go
+  s_aff76465bbdc8f::t_5d0e4ab5c0426f 1626
+  s_aff76465bbdc8f::t_ebd501be36d55e 44,217-231,269,598-608,962-966,1587-1625,1627-1631
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_8fd5bf612660e2 144
+README.md
+  s_aff76465bbdc8f::t_8fd5bf612660e2 215
+internal/jenkins/blueocean_test.go
+  s_aff76465bbdc8f::t_5d0e4ab5c0426f 1-192
+internal/jenkins/blueocean.go
+  s_aff76465bbdc8f::t_080f3d63f821b4 178
+  s_aff76465bbdc8f::t_31ba9cb418803b 1-177,179-210
+internal/jenkins/client.go
+  s_aff76465bbdc8f::t_1ee03635c1b33a 55-57,252-259
+internal/jenkins/stagegraph.go
+  s_aff76465bbdc8f::t_c8b9a88410a389 26,29,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e79f99c9c926ca990af7666d8b68ebe5382ba93",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
