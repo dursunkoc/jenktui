@@ -1,0 +1,27 @@
+docs/release-notes-1.0.0.md
+  s_aff76465bbdc8f::t_5c022bf56924f4 42
+CLAUDE.md
+  s_aff76465bbdc8f::t_934172d2858aa8 8
+TODO.md
+  s_aff76465bbdc8f::t_934172d2858aa8 3,7-20,45
+README.md
+  s_aff76465bbdc8f::t_934172d2858aa8 257-276,288-289
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_e1475d619e652a 11,16,53-54,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3840d5094dc25681b5bb147efc3f77227c523e5a",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
