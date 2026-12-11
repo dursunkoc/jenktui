@@ -1,6 +1,6 @@
 # Spec: Collections as one expandable tree
 
-Status: agreed with the owner and implemented on 2026-11-27 (uncommitted). A trigger on a folder with nothing selected covers its whole subtree; `Space` on a folder skips jobs missing from Jenkins; the help panel adds a Folders group.
+Status: agreed with the owner and implemented on 2026-11-27 and released in `v0.3.0`. A trigger on a folder with nothing selected covers its whole subtree; `Space` on a folder skips jobs missing from Jenkins; the help panel adds a Folders group.
 
 This replaces the drill-down UI for nested Collections, which was built earlier the same day and is uncommitted. The data model and its decisions stay. Only the screens change.
 

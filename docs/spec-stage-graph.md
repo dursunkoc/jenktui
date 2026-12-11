@@ -1,8 +1,8 @@
 # Spec: The Stage Graph (a vertical, Blue-Ocean-style view of a build's stages, with parallel branches)
 
-Status: decisions agreed with the owner on 2026-12-11 (a grilling session; every recommendation accepted). Implementation started on branch `stage-graph` at the owner's request. Terms (**Stage**, **Parallel Branch**, **Stage Graph**) are in GLOSSARY.md.
+Status: decisions agreed with the owner on 2026-12-11 (a grilling session; every recommendation accepted). Implemented and merged into `main` (unreleased: the latest release is `v0.6.1`; the owner's real-Jenkins checks are open, see TODO.md "Stage Graph"). Terms (**Stage**, **Parallel Branch**, **Stage Graph**) are in GLOSSARY.md.
 
-Built on branch `stage-graph` (tickets 01 to 06). Deviations from the text below are listed under "As built" at the end; the owner's real-Jenkins checks are open.
+Built from the branch `stage-graph` (tickets 01 to 06), now on `main`. Deviations from the text below are listed under "As built" at the end; the owner's real-Jenkins checks are open.
 
 ## Problem Statement
 

@@ -4,7 +4,7 @@ Work left for jenktui v1, then known gaps and ideas for later. Tick items off as
 
 ## Release status
 
-`v0.6.1` is the current release (a patch: 64-bit Run Monitor counters on 32-bit builds, and `q` quits from the test report; `v0.6.0` added `token_command` and the daily update check; `v0.5.0` added preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications) (six archives plus `checksums.txt`), CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
+`v0.6.1` is the latest release. Unreleased on `main`: aligned columns in every table-like view, the Stage Graph with parallel branches (expand with `→`, collapse with `←`) and the Details fixes (nested stages, compact graph with `↑`/`↓ N more` hints); the Stage Graph's real-Jenkins checks are open below. `v0.6.1` was a patch (64-bit Run Monitor counters on 32-bit builds, and `q` quits from the test report; `v0.6.0` added `token_command` and the daily update check; `v0.5.0` added preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications). Each release has six archives plus `checksums.txt`; CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
 
 - [x] Push, and CI green on every commit pushed so far.
 - [x] Release setup: `jenktui --version`, `.goreleaser.yaml`, `.github/workflows/release.yml`; the first release ran successfully.
@@ -25,13 +25,14 @@ Done: the owner ran this whole checklist against their real Jenkins on 2026-11-2
 - Branch names decode correctly (`feature%2Fx` shown and matched as `feature/x`). A project with no matching branches shows the dim row.
 - Triggering works: a plain job, a parameterized job, and a Multibranch branch. If a trigger fails, the error carries Jenkins' own text.
 - Parameter types and defaults load correctly (string, bool, choice, password, text).
-- The Run Monitor shows stage rows for a Pipeline job. Parallel stages may arrive as separate top-level stages and not as children of one stage, which is how the client currently reads them.
+- The Run Monitor shows stage rows for a Pipeline job. Parallel stages may arrive as separate top-level stages and not as children of one stage, which is how the client read them then. (History: since then parallel branches come from Pipeline Graph View or Blue Ocean; see the "Stage Graph" checks below.)
 - A Collection with many jobs polls without noticeable lag (every job every 30 seconds, running jobs every 3).
 - Jobs that have never built show the unknown badge.
 
 ## Known gaps in v1
 
-- Run Monitor state lives only for the session; nothing survives a restart.
+- Run Monitor state lives only for the session; nothing survives a restart. That includes which jobs have their Stage Graph expanded.
+- Parallel branches need the Pipeline Graph View or the Blue Ocean plugin on the server; without either the Stage Graph is a flat list of stages (`wfapi` has no parallel information). Neither plugin's URLs and shapes are confirmed on a real Jenkins yet (the "Stage Graph" checks below).
 - Job keys keep Jenkins' URL-encoded branch names (`app/feature%2Fx`), so a hand-edited `collections.toml` must use that form.
 
 - The console log has no horizontal scroll; `w` wraps long lines, but a single line taller than the screen shows only its first screenful. It caps at 10,000 lines (numbering keeps counting; the error count covers the kept lines) and has no `?` help panel, since `?` is typeable in the find prompt.

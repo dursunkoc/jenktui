@@ -1,6 +1,6 @@
 # Spec: "Remember me" on the login screen
 
-Status: agreed with the owner on 2026-11-27, implemented (uncommitted). `SaveUsername` is optional and defaults to writing `config.toml` in `ConfigDir`, so `main.go` needs no wiring.
+Status: agreed with the owner on 2026-11-27, implemented and released in `v0.3.0`. `SaveUsername` is optional and defaults to writing `config.toml` in `ConfigDir`, so `main.go` needs no wiring.
 
 ## Why
 

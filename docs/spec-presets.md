@@ -1,6 +1,6 @@
 # Spec: Parameter Presets
 
-Status: written by the agent on 2026-11-27 from the TODO item "Parameter presets". The owner asked for a spec without a design interview, so the decisions below are the agent's and are open to change. Not yet implemented.
+Status: written by the agent on 2026-11-27 from the TODO item "Parameter presets". The owner asked for a spec without a design interview, so the decisions below are the agent's and are open to change. Implemented and released in `v0.4.0`; later changes are in [spec-presets-usability.md](spec-presets-usability.md).
 
 ## Why
 

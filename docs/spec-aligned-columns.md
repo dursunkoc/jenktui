@@ -1,6 +1,6 @@
 # Spec: Aligned columns in every table-like view
 
-Status: decisions agreed with the owner on 2026-12-11 (a grilling session, every recommendation accepted). This spec is awaiting the owner's approval before any code is written.
+Status: decisions agreed with the owner on 2026-12-11 (a grilling session, every recommendation accepted). Implemented and merged into `main` (unreleased: the latest release is `v0.6.1`); `widgets.Table` is the shared column helper.
 
 ## Problem Statement
 
@@ -97,7 +97,7 @@ Notes:
   3. Pipeline: shrinks, down to 12 columns.
 
   Status, Build, Duration and Age are never cut.
-- **Running stage row:** the second line under a running build (`⟳ Build → Test`) is not a table and keeps its 4-space indent.
+- **Running stage row:** superseded by the Stage Graph ([spec-stage-graph.md](spec-stage-graph.md)): the horizontal stage line is gone, and the graph's name and duration are two columns of `graphTable` on `widgets.Table`.
 
 ### Run Monitor details: stage durations (`monitor/render.go` `detailLine`)
 
