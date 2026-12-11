@@ -1,0 +1,27 @@
+internal/update/update.go
+  s_aff76465bbdc8f::t_f8a519e62da8c7 164
+README.md
+  s_aff76465bbdc8f::t_f8a519e62da8c7 98
+internal/update/update_test.go
+  s_aff76465bbdc8f::t_7d8b79ee16493c 48-50
+TODO.md
+  s_aff76465bbdc8f::t_f8a519e62da8c7 17
+CHANGELOG.md
+  s_aff76465bbdc8f::t_f8a519e62da8c7 7-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1212129591640334b9e8ceb9d78c26d379157018",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
