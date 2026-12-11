@@ -1,0 +1,20 @@
+screenshots_test.go
+  s_aff76465bbdc8f::t_fb93ff1b58d484 207-210
+  s_aff76465bbdc8f::t_20fa2ad2af20f7 56,85-104,112-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "589dde65b91d23751d5ab7723f2dd3dfc4f9ad88",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
