@@ -37,10 +37,12 @@ jobs:
         include:
           - os: macos-latest
             packages: ./...
-          # Windows runs a subset for now: widen it to ./... as the rest of
-          # the suite is fixed there.
+          # Windows runs the whole suite since 1.0 (it ran two packages
+          # before). Tests that rely on POSIX file modes skip themselves on
+          # Windows; if one more fails there, fix or guard that test, do not
+          # narrow this list.
           - os: windows-latest
-            packages: ./internal/tokencmd/... ./internal/config/...
+            packages: ./...
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

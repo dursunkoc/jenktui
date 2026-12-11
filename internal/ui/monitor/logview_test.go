@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -425,7 +426,7 @@ func TestLogSaveFileModeAndFooterPath(t *testing.T) {
 	m.Update(pressL(m)())
 	m.Update(pressKey(m, 'S')())
 	fi, err := os.Stat(filepath.Join(dir, "b-4.log"))
-	if err != nil || fi.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("mode %v err %v", fi, err)
 	}
 	// A narrow terminal cuts the path from the left so the file name stays.

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -131,7 +132,7 @@ func TestFirstRunSetupLoginMenu(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 { // Windows has no 0600
 		t.Fatalf("config.toml mode = %v, want 0600", st.Mode().Perm())
 	}
 	cfg, err := config.Load(h.path("config.toml"))
@@ -550,7 +551,7 @@ func TestCollectionsLifecycle(t *testing.T) {
 		!reflect.DeepEqual(cs.Items[0].Jobs, []string{"team/web/build", "team/web/test"}) {
 		t.Fatalf("collections.toml = %+v", cs)
 	}
-	if st, err := os.Stat(h.path("collections.toml")); err != nil || st.Mode().Perm() != 0o600 {
+	if st, err := os.Stat(h.path("collections.toml")); err != nil || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o600) {
 		t.Fatalf("collections.toml: %v %v", st, err)
 	}
 	// duplicate names (case-insensitive) are refused.
@@ -879,7 +880,7 @@ func TestBranchFilterEditorSavesToConfig(t *testing.T) {
 	if want := []string{"feature/*", "develop"}; !reflect.DeepEqual(cfg.BranchFilter, want) {
 		t.Fatalf("branch_filter = %v, want %v", cfg.BranchFilter, want)
 	}
-	if st, _ := os.Stat(h.path("config.toml")); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(h.path("config.toml")); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Fatalf("config.toml mode = %v", st.Mode().Perm())
 	}
 
@@ -1760,7 +1761,7 @@ func TestCredentialsNeverOnDisk(t *testing.T) {
 				t.Fatalf("%s contains a secret (%q):\n%s", e.Name(), secret, b)
 			}
 		}
-		if info, _ := e.Info(); info.Mode().Perm() != 0o600 {
+		if info, _ := e.Info(); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 			t.Errorf("%s mode = %v, want 0600", e.Name(), info.Mode().Perm())
 		}
 	}
