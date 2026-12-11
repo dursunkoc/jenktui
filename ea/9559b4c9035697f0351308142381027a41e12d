@@ -1,0 +1,35 @@
+internal/config/testdata/v0.6.1/config.toml
+  s_aff76465bbdc8f::t_e5c842d5f19f98 1-10
+internal/config/testdata/v0.6.1/presets.toml
+  s_aff76465bbdc8f::t_e5c842d5f19f98 1-15
+internal/config/testdata/v0.6.1/collections.toml
+  s_aff76465bbdc8f::t_e5c842d5f19f98 1-16
+internal/config/testdata/v0.6.1/config-token-string.toml
+  s_aff76465bbdc8f::t_e5c842d5f19f98 1-2
+internal/config/testdata/v0.6.1/config-minimal.toml
+  s_aff76465bbdc8f::t_e5c842d5f19f98 1
+internal/config/testdata/v0.6.1/config-unknown-keys.toml
+  s_aff76465bbdc8f::t_e5c842d5f19f98 1-7
+internal/config/compat_test.go
+  s_aff76465bbdc8f::t_e5c842d5f19f98 1-204
+internal/update/update_test.go
+  s_aff76465bbdc8f::t_a62eb4ae73339d 21-24,39
+internal/version/version_test.go
+  s_aff76465bbdc8f::t_4e98b76714e5cc 48-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ea9559b4c9035697f0351308142381027a41e12d",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
