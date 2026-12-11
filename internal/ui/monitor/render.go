@@ -131,6 +131,14 @@ func lines(bs [][]string) (n int) {
 	return
 }
 
+// availW is the screen width for table layout; unknown (0) means no limit.
+func (m *model) availW() int {
+	if m.w <= 0 {
+		return 1 << 20
+	}
+	return m.w
+}
+
 func (m *model) fit(s string) string {
 	if m.w <= 0 {
 		return s
@@ -358,14 +366,16 @@ func (m *model) detailView() string {
 	head = append(head, "")
 	switch {
 	case len(st.stages) > 0:
-		n := 0
+		var rows [][]string
 		for _, s := range st.stages {
-			head = append(head, m.fit(m.detailLine(s, "", n == m.stageCur)))
-			n++
+			rows = append(rows, m.stageCells(s, ""))
 			for _, c := range s.Children {
-				head = append(head, m.fit(m.detailLine(c, "    ", n == m.stageCur)))
-				n++
+				rows = append(rows, m.stageCells(c, "    "))
 			}
+		}
+		w := stageTable.Widths(rows, m.availW()-2)
+		for n, r := range rows {
+			head = append(head, m.fit(m.detailLine(r, w, n == m.stageCur)))
 		}
 	case st.noStages:
 		head = append(head, m.th.MutedTxt.Render("No pipeline stages for this job."))
@@ -397,16 +407,27 @@ func numSuffix(st runState) string {
 	return ""
 }
 
-func (m *model) detailLine(s jenkins.Stage, indent string, cur bool) string {
+// stageTable lays out the details view's stages: the stage (with a child's
+// indent inside the cell) and its right-aligned duration.
+var stageTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
+	{Min: 10, Shrink: 1},
+	{Align: widgets.Right},
+}}
+
+func (m *model) stageCells(s jenkins.Stage, indent string) []string {
 	d := ""
 	if s.Duration > 0 {
-		d = "  " + m.th.MutedTxt.Render(fmtDur(s.Duration))
+		d = m.th.MutedTxt.Render(fmtDur(s.Duration))
 	}
+	return []string{indent + m.stageText(jenkins.Stage{Name: s.Name, Status: s.Status}), d}
+}
+
+func (m *model) detailLine(cells []string, w []int, cur bool) string {
 	lead := "  "
 	if cur {
 		lead = m.th.Selected.Render("▸ ")
 	}
-	return lead + indent + m.stageText(jenkins.Stage{Name: s.Name, Status: s.Status}) + d
+	return lead + stageTable.Row(cells, w)
 }
 
 // jobName is how job is shown: from SetNames when known, otherwise relative
