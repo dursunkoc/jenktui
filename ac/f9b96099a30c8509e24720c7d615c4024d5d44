@@ -1,0 +1,28 @@
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_393b4557e07b5e 144
+README.md
+  s_aff76465bbdc8f::t_b4aaa6aa80ef92 215
+internal/ui/monitor/graph_test.go
+  s_aff76465bbdc8f::t_ef878f6881d986 336-356,358-384,386-393
+  s_aff76465bbdc8f::t_393b4557e07b5e 357,385
+internal/ui/monitor/graph.go
+  s_aff76465bbdc8f::t_e9d0c9ee23a0dc 19-22,25-27,64-65,67-81,83-85,87,90-94
+internal/ui/monitor/render.go
+  s_aff76465bbdc8f::t_e9d0c9ee23a0dc 275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "acf9b96099a30c8509e24720c7d615c4024d5d44",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
