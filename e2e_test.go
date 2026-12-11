@@ -1074,7 +1074,7 @@ func TestTriggerSingleJobNoParamsThroughMonitor(t *testing.T) {
 				h.expectNot("RUNNING")
 				h.key("enter") // details
 				if tc.pipeline {
-					h.expect("✘ Package", "✔ Compile")
+					h.expect("✘─ Package", "●─ Compile")
 				} else {
 					h.expect("No pipeline stages for this job.")
 				}
