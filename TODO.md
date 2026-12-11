@@ -130,6 +130,17 @@ This reverses "abort and rerun" being out of v1 (see HANDOFF, settled decisions)
 ### Update check
 - [x] On the first start of each day, a release build asks GitHub for the latest release and, when it is newer, names it on the footer rule and shows the upgrade command on the Menu; `update_check = false` turns it off. Released in `v0.6.0`.
 
+## Stage Graph
+
+Open owner checks, from [docs/spec-stage-graph.md](docs/spec-stage-graph.md). Only the owner's Jenkins can prove them; mark each only after running it. If a graph looks wrong, paste the plugin's JSON for one run (job names removed if wanted, never a token).
+
+- [ ] Which of Pipeline Graph View and Blue Ocean is installed, and the Stage Graph shows a real run with parallel branches.
+- [ ] Pipeline Graph View's URL prefix on the installed version (`stages/tree` is current; older versions used another prefix, unconfirmed).
+- [ ] Blue Ocean's URL for a folder job and for a Multibranch branch (the branch name double-encoded), and its `startTime` format.
+- [ ] `finished` and the other plugin states map as the spec's table says.
+- [ ] The real shape of a branch's sequential chain (children vs nextSibling); the client reads both.
+- [ ] The plugins' node ids and the `wfapi` ids agree (not needed by the design, since a plugin answers on its own, but stage logs use the plugin's ids).
+
 ## Later (out of v1)
 
 - Several Jenkins servers or profiles.

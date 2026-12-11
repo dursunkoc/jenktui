@@ -1057,7 +1057,8 @@ func TestTriggerSingleJobNoParamsThroughMonitor(t *testing.T) {
 			h.expectRow(tc.job, "RUNNING", "#40")
 			h.expectNot("QUEUED")
 			if tc.pipeline {
-				h.expect("✔ Compile", "⟳ Package", "○ Deploy")
+				h.key("right")
+				h.expect("●─ Compile", "◉─ Package", "○─ Deploy")
 			} else {
 				h.expectNot("Compile", "⟳")
 			}
@@ -1074,7 +1075,7 @@ func TestTriggerSingleJobNoParamsThroughMonitor(t *testing.T) {
 				h.expectNot("RUNNING")
 				h.key("enter") // details
 				if tc.pipeline {
-					h.expect("✘ Package", "✔ Compile")
+					h.expect("✘─ Package", "●─ Compile")
 				} else {
 					h.expect("No pipeline stages for this job.")
 				}
@@ -1473,20 +1474,48 @@ func TestMonitorStageLog(t *testing.T) {
 	h.key("m")
 	h.key("enter")
 	h.expect("team/api/deploy #7", "Build", "Deploy")
-	// The marker starts on the failed step (sh); up goes to the Deploy stage.
-	h.key("up")
+	// The marker starts on the failed stage (Deploy). wfapi's stageFlowNodes
+	// are steps, not branches, so they are not rows of their own.
 	h.key("l")
 	h.expect("stage Deploy", "kubectl: connection refused")
 	h.expectNot("compiled fine", "whole build output")
 	h.key("esc")
-	h.key("up") // compile
+	h.key("up") // Build
 	h.key("l")
-	h.expect("step compile (Build)", "compiled fine")
+	h.expect("stage Build", "compiled fine")
 	h.expectNot("kubectl")
 	h.key("esc")
 	h.key("L")
 	h.expect("whole build output")
 	h.expectNot("stage ", "compiled fine")
+}
+
+// With Pipeline Graph View installed the details view draws the parallel
+// branches, and l on a branch opens that branch's own log.
+func TestMonitorStageGraphFromPipelineGraphView(t *testing.T) {
+	f := mixFixture(t)
+	f.Plugins(jenkinstest.PipelineGraphView)
+	f.Job("team/api/deploy").Pipeline(
+		jenkinstest.Stage{Name: "Deploy", Status: jenkinstest.StageFailed, Children: []jenkinstest.Stage{
+			{Name: "unit", Status: jenkinstest.StageSuccess, Log: "unit out\n"},
+			{Name: "it", Status: jenkinstest.StageFailed, Log: "it out\n"}}},
+	).GraphTree(
+		jenkinstest.GraphStage{ID: "9", Name: "Build", State: jenkinstest.GraphSuccess},
+		jenkinstest.GraphStage{ID: "1", Name: "Deploy", State: jenkinstest.GraphFailure, Children: []jenkinstest.GraphStage{
+			{ID: "101", Name: "unit", Parallel: true, State: jenkinstest.GraphSuccess},
+			{ID: "102", Name: "it", Parallel: true, State: jenkinstest.GraphFailure},
+		}},
+	)
+	h := newApp(t, f, withCollections(collectionsTOML("Mix", mixJobs...)))
+	h.loginOK()
+	h.openCollections()
+	h.openCollection("Mix")
+	h.key("m")
+	h.key("enter")
+	h.expect("team/api/deploy #7", "├─ ✔ unit", "└─ ✘ it")
+	h.key("l") // the marker starts on the failed branch
+	h.expect("branch it (Deploy)", "it out")
+	h.expectNot("unit out")
 }
 
 // l in the details view shows the build's console log; esc returns to details.

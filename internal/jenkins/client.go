@@ -50,6 +50,11 @@ type Client struct {
 	crumbReady bool   // crumb state has been resolved (possibly "disabled")
 	crumbField string // empty when the crumb issuer is disabled
 	crumbValue string
+
+	stageChoice stageChoice // which stage source answered (StageGraph)
+
+	mbMu       sync.Mutex
+	mbProjects map[string]bool // Multibranch Projects seen by ListCatalog (blueOceanPath)
 }
 
 // New builds a Client with the requested TLS settings.
@@ -106,6 +111,9 @@ func escSeg(p string) string {
 	return url.PathEscape(p)
 }
 
+// errDecode marks a 2xx answer whose body is not the expected JSON.
+var errDecode = errors.New("decode response")
+
 func (c *Client) do(ctx context.Context, method, path string, out any) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, nil)
 	if err != nil {
@@ -128,7 +136,7 @@ func (c *Client) do(ctx context.Context, method, path string, out any) (*http.Re
 	}
 	if out != nil {
 		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-			return resp, fmt.Errorf("decode response: %w", err)
+			return resp, fmt.Errorf("%w: %w", errDecode, err)
 		}
 	} else {
 		_, _ = io.Copy(io.Discard, resp.Body)
@@ -244,6 +252,14 @@ func (c *Client) ListCatalog(ctx context.Context, parent string) (Catalog, error
 	}
 	sort.Slice(cat.Jobs, func(i, j int) bool { return cat.Jobs[i].FullName < cat.Jobs[j].FullName })
 	sort.Strings(cat.MultibranchProjects)
+	c.mbMu.Lock()
+	if c.mbProjects == nil {
+		c.mbProjects = map[string]bool{}
+	}
+	for _, p := range cat.MultibranchProjects {
+		c.mbProjects[p] = true
+	}
+	c.mbMu.Unlock()
 	return cat, nil
 }
 

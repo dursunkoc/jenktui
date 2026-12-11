@@ -53,7 +53,7 @@ func shotHistory(last int, ago, lastDur time.Duration, results ...string) []jenk
 }
 
 func shopFixture(t *testing.T) *jenkinstest.Server {
-	f := jenkinstest.New(t).SetAuth("demo", "demo-token")
+	f := jenkinstest.New(t).SetAuth("demo", "demo-token").Plugins(jenkinstest.PipelineGraphView)
 	f.Job("shop/api/build").LastBuild(shotBuild(128, "SUCCESS", 2*time.Hour, 94*time.Second))
 	f.Job("shop/api/unit-tests").Builds(shotHistory(412, 2*time.Hour, 3*time.Minute+12*time.Second, "SUCCESS", "SUCCESS", "SUCCESS", "FAILURE", "SUCCESS")...)
 	deploy := shotHistory(57, 40*time.Minute, 2*time.Minute+8*time.Second, "SUCCESS", "SUCCESS", "FAILURE", "SUCCESS", "SUCCESS", "FAILURE")
@@ -82,6 +82,26 @@ func shopFixture(t *testing.T) *jenkinstest.Server {
 				{Name: "kubectl apply", Status: jenkinstest.StageFailed, Duration: 18 * time.Second, Log: "+ kubectl apply -f k8s/\nerror: the server is currently unable to handle the request\nERROR: deploy failed after 3 attempts\n"},
 			}},
 		)
+	g := func(name, state string, d time.Duration, kids ...jenkinstest.GraphStage) jenkinstest.GraphStage {
+		return jenkinstest.GraphStage{Name: name, State: state, Duration: d, Start: time.Now().Add(-d), Children: kids}
+	}
+	br := func(name, state string, d time.Duration, next ...jenkinstest.GraphStage) jenkinstest.GraphStage {
+		b := g(name, state, d)
+		b.Parallel = true
+		if len(next) > 0 {
+			b.Next = &next[0]
+		}
+		return b
+	}
+	f.Job("shop/api/deploy").GraphTree(
+		g("Build", jenkinstest.GraphSuccess, 70*time.Second),
+		g("Test", jenkinstest.GraphSuccess, 31*time.Second,
+			br("unit", jenkinstest.GraphSuccess, 31*time.Second),
+			br("lint", jenkinstest.GraphSuccess, 12*time.Second)),
+		g("Deploy", jenkinstest.GraphFailure, 27*time.Second,
+			br("docker pull", jenkinstest.GraphSuccess, 9*time.Second),
+			br("kubectl apply", jenkinstest.GraphFailure, 18*time.Second)),
+	)
 	integ := shotHistory(300, 20*time.Minute, 3*time.Minute+50*time.Second, "SUCCESS", "FAILURE", "SUCCESS", "SUCCESS", "SUCCESS")
 	integ = append(integ, jenkinstest.Build{Number: 301, Building: true, Timestamp: time.Now().Add(-96 * time.Second), EstimatedDuration: 4 * time.Minute})
 	f.Job("shop/api/integration").Builds(integ...).
@@ -89,9 +109,30 @@ func shopFixture(t *testing.T) *jenkinstest.Server {
 			jenkinstest.Stage{Name: "Provision", Status: jenkinstest.StageSuccess, Duration: 20 * time.Second},
 			jenkinstest.Stage{Name: "Run suites", Status: jenkinstest.StageInProgress},
 			jenkinstest.Stage{Name: "Teardown", Status: jenkinstest.StageNotExecuted},
+		).
+		GraphTree(
+			g("Provision", jenkinstest.GraphSuccess, 20*time.Second),
+			g("Run suites", jenkinstest.GraphRunning, 70*time.Second,
+				br("unit", jenkinstest.GraphSuccess, 31*time.Second),
+				func() jenkinstest.GraphStage {
+					b := br("integration", jenkinstest.GraphRunning, 52*time.Second)
+					b.Children = []jenkinstest.GraphStage{
+						{Name: "setup", State: jenkinstest.GraphSuccess, Duration: 14 * time.Second, Start: time.Now().Add(-52 * time.Second)},
+						{Name: "run", State: jenkinstest.GraphRunning, Duration: 38 * time.Second, Start: time.Now().Add(-38 * time.Second)},
+					}
+					return b
+				}(),
+				br("lint", jenkinstest.GraphSuccess, 12*time.Second)),
+			g("Deploy", jenkinstest.GraphQueued, 0),
 		)
 	f.Job("shop/web/build").LastBuild(shotBuild(92, "SUCCESS", 3*time.Hour, 2*time.Minute+5*time.Second))
-	f.Job("shop/web/e2e").Builds(shotHistory(33, time.Hour, 8*time.Minute+40*time.Second, "SUCCESS", "SUCCESS", "UNSTABLE", "SUCCESS", "UNSTABLE")...)
+	e2e := shotHistory(33, time.Hour, 8*time.Minute+40*time.Second, "SUCCESS", "SUCCESS", "UNSTABLE", "SUCCESS", "UNSTABLE")
+	e2e = append(e2e, jenkinstest.Build{Number: 34, Building: true, Timestamp: time.Now().Add(-48 * time.Second), EstimatedDuration: 9 * time.Minute})
+	f.Job("shop/web/e2e").Builds(e2e...).Pipeline( // a second running build, left collapsed to show its Note summary
+		jenkinstest.Stage{Name: "Install", Status: jenkinstest.StageSuccess, Duration: 25 * time.Second},
+		jenkinstest.Stage{Name: "Browser tests", Status: jenkinstest.StageInProgress},
+		jenkinstest.Stage{Name: "Report", Status: jenkinstest.StageNotExecuted},
+	)
 	f.Job("shop/docs/publish").LastBuild(shotBuild(14, "SUCCESS", 26*time.Hour, 41*time.Second))
 	pay := f.Multibranch("shop/payments")
 	pay.Branch("main").LastBuild(shotBuild(76, "SUCCESS", 5*time.Hour, 4*time.Minute))
@@ -169,7 +210,10 @@ jobs = ["shop/payments/main", "shop/payments/feature%2Frefund-flow"]
 	h.key("s") // show the successful jobs too
 	time.Sleep(600 * time.Millisecond)
 	h.send(spinner.TickMsg{}) // let the refresh spinner's minimum visible time end
-	snap("monitor", 16)
+	h.key("down", "right")    // the running integration build: open its Stage Graph (web/e2e stays collapsed, with its summary)
+	h.expect("integration")
+	snap("monitor", 24)
+	h.key("up")
 
 	// Details of the failed deploy: highlight its failing step.
 	h.key("enter")

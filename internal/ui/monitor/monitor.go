@@ -33,7 +33,7 @@ const (
 type Client interface {
 	ResolveQueue(ctx context.Context, ref jenkins.QueueRef) (jenkins.QueueStatus, error)
 	BuildStatus(ctx context.Context, fullName string, number int) (jenkins.Build, error)
-	Stages(ctx context.Context, fullName string, number int) ([]jenkins.Stage, error)
+	StageGraph(ctx context.Context, fullName string, number int) ([]jenkins.Stage, error)
 	ConsoleText(ctx context.Context, fullName string, number int, start int64) (jenkins.LogChunk, error)
 	StageLog(ctx context.Context, fullName string, number int, nodeID string) (string, error)
 	StageSteps(ctx context.Context, fullName string, number int, stageID string) ([]jenkins.Stage, error)
@@ -158,9 +158,10 @@ type model struct {
 	hideSuccess bool
 	cursor      int // index into the visible rows
 	details     bool
-	log         *logView // the console log over the details view, when open
-	logGen      seq      // bumped when a log opens or closes; drops stale log messages
-	stageCur    int      // highlighted line (stage or parallel child) in the details view
+	log         *logView       // the console log over the details view, when open
+	logGen      seq            // bumped when a log opens or closes; drops stale log messages
+	open        map[string]int // job -> build number whose Stage Graph is expanded in the list
+	stageCur    int            // highlighted line (stage or parallel child) in the details view
 	w, h        int
 
 	gen     seq          // bumped on every poll cycle start and on exit; stale msgs are dropped
@@ -438,7 +439,7 @@ func (m *model) Keys() []key.Binding {
 			key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back to list")),
 			core.KeyQuit)
 	}
-	ks := append([]key.Binding{keyDetails, keyShow, keyRefresh, keyFailed}, m.actionKeys()...)
+	ks := append([]key.Binding{keyDetails, keyExpand, keyCollapse, keyShow, keyRefresh, keyFailed}, m.actionKeys()...)
 	if m.abortable() {
 		ks = append(ks, keyAbort)
 	}
@@ -458,7 +459,7 @@ func (m *model) FullHelp() []core.HelpGroup {
 	}
 	return []core.HelpGroup{
 		{Title: "Navigation", Keys: []key.Binding{core.KeyUp, core.KeyDown}},
-		{Title: "Run Monitor", Keys: append(append([]key.Binding{keyDetails, keyShow, keyRefresh, keyFailed, keyJump}, m.actionKeys()...), append(m.abortKeys(), m.rerunKeys()...)...)},
+		{Title: "Run Monitor", Keys: append(append([]key.Binding{keyDetails, keyExpand, keyCollapse, keyShow, keyRefresh, keyFailed, keyJump}, m.actionKeys()...), append(m.abortKeys(), m.rerunKeys()...)...)},
 		{Title: "General", Keys: []key.Binding{core.KeyBack, core.KeyQuit}},
 	}
 }
@@ -572,6 +573,8 @@ func (m *model) key(msg tea.KeyMsg) (core.Screen, tea.Cmd) {
 		return m, m.confirmKey(msg)
 	case key.Matches(msg, keyJump):
 		return m, m.jumpToFailed()
+	case key.Matches(msg, keyExpand, keyCollapse) && !m.details:
+		return m, m.expandKey(key.Matches(msg, keyExpand))
 	case key.Matches(msg, keyAbort):
 		return m, m.abortKey()
 	case key.Matches(msg, keyRerun):
@@ -653,18 +656,31 @@ func (m *model) pause() {
 	m.load.StopNow()
 }
 
-// stageLines is the number of lines the details view lists for the selected
-// row: each stage plus its parallel children.
+// stagePaths lists the selectable rows of the Stage Graph in drawing order:
+// each stage, then its branches, each followed by its chain. Connector lines
+// are not rows. The stage cursor indexes this list.
+func stagePaths(stages []jenkins.Stage) [][]int {
+	var out [][]int
+	for i, s := range stages {
+		out = append(out, []int{i})
+		for _, j := range drawnChildren(stageDepth, s) {
+			out = append(out, []int{i, j})
+			for _, k := range drawnChildren(branchDepth, s.Children[j]) {
+				out = append(out, []int{i, j, k})
+			}
+		}
+	}
+	return out
+}
+
+// stageLines is the number of selectable rows the details view lists for the
+// selected row.
 func (m *model) stageLines() int {
 	i := m.selected()
 	if i < 0 {
 		return 0
 	}
-	n := 0
-	for _, s := range m.runs[i].stages {
-		n += 1 + len(s.Children)
-	}
-	return n
+	return len(stagePaths(m.runs[i].stages))
 }
 
 // detailStages fetches the stages of a finished, non-success row whose details
@@ -679,7 +695,7 @@ func (m *model) detailStages() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		stages, err := client.Stages(ctx, st.run.Job, st.num)
+		stages, err := client.StageGraph(ctx, st.run.Job, st.num)
 		return stagesMsg{epoch: epoch, job: st.run.Job, rev: st.rev, num: st.num, stages: stages, err: err}
 	}
 }
@@ -707,7 +723,7 @@ func (m *model) startCycle(manual bool) tea.Cmd {
 			continue
 		}
 		m.runs[i].lastPolled = now
-		cmds = append(cmds, m.pollCmd(m.gen, m.runs[i], m.detailOpen(i)))
+		cmds = append(cmds, m.pollCmd(m.gen, m.runs[i], m.detailOpen(i) || m.expanded(m.runs[i])))
 	}
 	m.pending = len(cmds)
 	if m.pending == 0 {
@@ -801,7 +817,7 @@ func pollRun(ctx context.Context, c Client, triggered time.Time, st runState, de
 		st.stages = nil
 	}
 	if (st.phase == phRunning || detail && !st.success() && !st.stagesFinal) && !st.noStages && st.num > 0 {
-		stages, err := c.Stages(ctx, job, st.num)
+		stages, err := c.StageGraph(ctx, job, st.num)
 		switch {
 		case errors.Is(err, jenkins.ErrNoStages):
 			st.noStages, st.stages = true, nil

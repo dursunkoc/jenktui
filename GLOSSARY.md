@@ -33,10 +33,21 @@ _Avoid_: template, profile.
 Build parameters shared by name and type across the Jobs selected in one Trigger, entered once and applied to all of them. Any Job can override them: in its per-job step, or by editing it from the summary.
 
 **Run Monitor**
-The live screen showing the latest build of every Job in one Collection, with stage information where available. A running row shows its elapsed time against Jenkins' estimate, a finished row how long ago it started, and a row with history its **Update Check**
+The live screen showing the latest build of every Job in one Collection, with stage information where available. A running row shows its elapsed time against Jenkins' estimate, a finished row how long ago it started, and a row with history its **History Dots**. Each Collection has its own Run Monitor, kept for the session; naming a Collection on the command line opens its Run Monitor right after login. The first time it is opened from a Collection it hides successful Jobs, and the user can show them again; reopening keeps that choice. Deleting the Collection drops its Run Monitor. A Trigger from a Collection adds the new builds to that Collection's Run Monitor. From it the user can open a build, or a Job with no build yet, in the browser, copy its address, jump to the next failed Job, and open the details of a build: its stages and steps, why it started (its causes) and its commits. The details of a failed build open on its failed stage, and its log opens at its end.
+
+**Update Check**
 A look, on the first start of each day, for a jenktui release newer than the one running. When there is one, the version shown above the key bar names it and the menu says how to upgrade. `update_check = false` turns it off.
 
-**History Dots**. Each Collection has its own Run Monitor, kept for the session; naming a Collection on the command line opens its Run Monitor right after login. The first time it is opened from a Collection it hides successful Jobs, and the user can show them again; reopening keeps that choice. Deleting the Collection drops its Run Monitor. A Trigger from a Collection adds the new builds to that Collection's Run Monitor. From it the user can open a build, or a Job with no build yet, in the browser, copy its address, jump to the next failed Job, and open the details of a build: its stages and steps, why it started (its causes) and its commits. The details of a failed build open on its failed stage, and its log opens at its end.
+**Stage**
+A named step of a Pipeline build as Jenkins reports it, with a state (waiting, running, paused, finished, failed, unstable or aborted) and, once it has run, a duration. A **Job** is never a Stage.
+
+**Parallel Branch**
+A **Stage** that a Pipeline runs at the same time as its siblings, inside another Stage.
+_Avoid_: parallel stage, thread.
+
+**Stage Graph**
+The vertical drawing of a build's **Stages**: a node for each Stage, connectors between them that take the colour of the Stage above, and a Stage's **Parallel Branches** listed under it. The **Run Monitor** shows it under the running build the cursor is on, and a build's details show it with durations.
+_Avoid_: pipeline view, stage line.
 
 **Console Log**
 A modal in a build's details showing the log of the whole build or of one stage or step, with line numbers. It follows new output while the build runs, can be searched with the same wildcards as a list filter, highlights error lines, can wrap long lines and can be saved to a file.

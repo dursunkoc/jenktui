@@ -202,10 +202,8 @@ func TestStages(t *testing.T) {
 
 	want := []Stage{
 		{ID: "1", Name: "Build", Status: StageSuccess, Duration: 2 * time.Second},
-		{ID: "2", Name: "Test", Status: StageRunning, Children: []Stage{
-			{ID: "201", Name: "unit", Status: StageSuccess, Duration: time.Second},
-			{ID: "202", Name: "integ", Status: StageRunning},
-		}},
+		// stageFlowNodes are steps, not parallel branches: no Children.
+		{ID: "2", Name: "Test", Status: StageRunning},
 		{ID: "3", Name: "Approve", Status: StagePaused},
 		{ID: "4", Name: "Deploy", Status: StageNotExecuted},
 		{ID: "5", Name: "Odd", Status: StageUnknown},
@@ -224,6 +222,16 @@ func TestStages(t *testing.T) {
 		if _, err := c.Stages(context.Background(), job, 0); !errors.Is(err, ErrNoStages) {
 			t.Fatalf("%s: want ErrNoStages, got %v", job, err)
 		}
+	}
+}
+
+func TestWfStageStartTime(t *testing.T) {
+	got := wfStage{ID: "7", Name: "Test", Status: "IN_PROGRESS", Start: 1_700_000_000_000}.convert()
+	if want := time.UnixMilli(1_700_000_000_000); !got.StartTime.Equal(want) {
+		t.Fatalf("StartTime = %v, want %v", got.StartTime, want)
+	}
+	if z := (wfStage{ID: "8"}).convert(); !z.StartTime.IsZero() {
+		t.Fatalf("a missing start time stays zero, got %v", z.StartTime)
 	}
 }
 

@@ -310,7 +310,7 @@ func TestFailedChildIsTheDeepestMarker(t *testing.T) {
 	st := []jenkins.Stage{
 		{Name: "Build", Status: jenkins.StageSuccess},
 		{Name: "Test", Status: jenkins.StageFailed, Children: []jenkins.Stage{
-			{Name: "unit", Status: jenkins.StageSuccess}, {Name: "it", Status: jenkins.StageFailed}}},
+			{Name: "unit", Parallel: true, Status: jenkins.StageSuccess}, {Name: "it", Parallel: true, Status: jenkins.StageFailed}}},
 	}
 	if got := failedLine(st); got != 3 {
 		t.Fatalf("got %d, want 3", got)

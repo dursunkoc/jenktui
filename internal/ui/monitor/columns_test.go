@@ -37,9 +37,9 @@ func TestRunRowsColumnsStartTogether(t *testing.T) {
 		rows = append(rows, ansi.Strip(m.block(0, i)[0]))
 	}
 	for i, r := range rows {
-		// the pipeline column starts after the widest badge (11) + gap + cursor
-		if got := lipgloss.Width(r[:strings.Index(r, []string{"a", "long", "日本", "q"}[i])]); got != 2+11+2 {
-			t.Errorf("row %d: pipeline starts at %d, want 15: %q", i, got, r)
+		// the pipeline column starts after the widest badge (11) + gap + cursor, and the name 2 more columns on for the expand marker
+		if got := lipgloss.Width(r[:strings.Index(r, []string{"a", "long", "日本", "q"}[i])]); got != 2+11+2+2 {
+			t.Errorf("row %d: pipeline starts at %d, want 17: %q", i, got, r)
 		}
 	}
 	// Build numbers are right-aligned: '#7' and '#1234' end at the same column.
@@ -104,8 +104,8 @@ func TestStageDurationsLineUp(t *testing.T) {
 	m.runs[0].stages = []jenkins.Stage{
 		{Name: "Build", Status: jenkins.StageSuccess, Duration: 2*time.Minute + 3*time.Second},
 		{Name: "日本語ステージ", Status: jenkins.StageSuccess, Duration: 9 * time.Second, Children: []jenkins.Stage{
-			{Name: "unit", Status: jenkins.StageSuccess, Duration: 12 * time.Minute},
-			{Name: "lint", Status: jenkins.StageSuccess},
+			{Name: "unit", Parallel: true, Status: jenkins.StageSuccess, Duration: 12 * time.Minute},
+			{Name: "lint", Parallel: true, Status: jenkins.StageSuccess},
 		}},
 		{Name: "Deploy", Status: jenkins.StageSuccess, Duration: 45 * time.Second},
 	}

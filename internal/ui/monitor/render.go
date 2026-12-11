@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -53,25 +54,59 @@ func (m *model) body() string {
 	if m.details {
 		return m.detailView()
 	}
-	var blocks [][]string
 	cells := m.allCells()
 	cw := m.widthsOf(cells)
+	// The list is a flat run of lines so it can scroll by line: one line per
+	// build, and the Stage Graph under every expanded build. The cursor
+	// build's graph gets what is left of the screen after the other lines;
+	// over it, its connector lines are dropped.
+	blocks := make([][]string, len(vis))
+	others := 0
 	for vi, i := range vis {
-		blocks = append(blocks, m.blockAt(vi, i, cells[i], cw))
+		blocks[vi] = []string{m.rowAt(vi, i, cells[i], cw)}
+		if vi != m.cursor {
+			g, _ := m.graphFor(i, 0)
+			blocks[vi] = append(blocks[vi], g...)
+		}
+		if vi != m.cursor {
+			others += len(blocks[vi])
+		}
 	}
-	// Window the blocks so the cursor stays visible (one line is the blank
-	// line under the title; the status line is the Subtitle).
+	budget := 0
+	if m.h > 0 {
+		budget = m.h - 2 - others - 1
+	}
+	var all []string
+	cursorLine, graphEnd, focus := 0, 0, -1
+	for vi, i := range vis {
+		if vi == m.cursor {
+			cursorLine = len(all)
+			g, f := m.graphFor(i, budget)
+			if f >= 0 {
+				focus = len(all) + 1 + f
+			}
+			blocks[vi] = append(blocks[vi], g...)
+		}
+		all = append(all, blocks[vi]...)
+		if vi == m.cursor {
+			graphEnd = len(all)
+		}
+	}
+	// Window the lines so the cursor build stays visible (one line is the
+	// blank line under the title; the status line is the Subtitle). A graph
+	// taller than that scrolls to keep its running stage in view.
 	avail := m.h - 2
 	start := 0
 	if m.h > 0 {
-		for start < m.cursor && lines(blocks[start:m.cursor+1]) > avail {
+		for start < cursorLine && graphEnd-start > avail {
 			start++
+		}
+		if focus >= start+avail {
+			start = min(focus+2, graphEnd-1) - avail + 1
 		}
 	}
 	out := []string{"", m.fit("  " + m.th.MutedTxt.Render(runTable.Header(cw)))}
-	for _, b := range blocks[start:] {
-		out = append(out, b...)
-	}
+	out = append(out, all[start:]...)
 	if m.h > 0 && len(out) > m.h {
 		out = out[:m.h]
 	}
@@ -162,9 +197,9 @@ var runTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
 }}
 
 // cells are the table cells of one run, styled; empty ones stay blank.
-func (m *model) cells(st runState) []string {
+func (m *model) cells(st runState, pad string) []string {
 	c := make([]string, 7)
-	c[0], c[1] = m.badge(st), m.jobName(st.run.Job)
+	c[0], c[1] = m.badge(st), pad+m.jobName(st.run.Job)
 	if st.num > 0 {
 		c[2] = fmt.Sprintf("#%d", st.num)
 	}
@@ -184,8 +219,20 @@ func (m *model) cells(st runState) []string {
 // allCells are the cells of every run, computed once per render.
 func (m *model) allCells() [][]string {
 	rows := make([][]string, len(m.runs))
+	room := slices.ContainsFunc(m.runs, runState.expandable)
 	for i, st := range m.runs {
-		rows[i] = m.cells(st)
+		pad := ""
+		if room {
+			pad = m.marker(st)
+		}
+		rows[i] = m.cells(st, pad)
+		// A collapsed running build summarises its stages in the Note
+		// column; an expanded one draws its graph instead.
+		if st.phase == phRunning && st.pollErr == nil && !m.expanded(st) {
+			if t := m.stageSummary(st.stages); t != "" {
+				rows[i][6] = m.th.MutedTxt.Render(t)
+			}
+		}
 	}
 	return rows
 }
@@ -207,17 +254,47 @@ func (m *model) block(vi, i int) []string {
 	return m.blockAt(vi, i, cells[i], m.widthsOf(cells))
 }
 
+// blockAt is run i's row, with its Stage Graph under it when it is expanded
+// (drawn with connectors and without a height limit).
 func (m *model) blockAt(vi, i int, cells []string, w []int) []string {
-	st := m.runs[i]
+	g, _ := m.graphFor(i, 0)
+	return append([]string{m.rowAt(vi, i, cells, w)}, g...)
+}
+
+// rowAt is the one-line row of run i.
+func (m *model) rowAt(vi, i int, cells []string, w []int) string {
 	cur := "  "
 	if vi == m.cursor {
 		cur = m.th.Selected.Render("▸ ")
 	}
-	out := []string{m.fit(cur + runTable.Row(cells, w))}
-	if row := m.stageRow(st.stages); row != "" && st.phase == phRunning {
-		out = append(out, m.fit("    "+row))
+	return m.fit(cur + runTable.Row(cells, w))
+}
+
+// graphFor is the Stage Graph lines of run i, indented 4 columns, and the
+// index of its first running line (-1 if none). budget is the lines it may
+// take (0 = no limit): over it, the connector lines are dropped.
+func (m *model) graphFor(i, budget int) ([]string, int) {
+	st := m.runs[i]
+	if !m.expanded(st) || len(st.stages) == 0 {
+		return nil, -1
 	}
-	return out
+	o := graphOpts{Connectors: true, FoldBranches: true, Now: m.deps.Now()}
+	if m.w > 0 {
+		o.Width = max(m.w-4, 1)
+	}
+	g := m.stageGraph(st.stages, o)
+	if budget > 0 && len(g) > budget {
+		o.Connectors = false
+		g = m.stageGraph(st.stages, o)
+	}
+	out, focus := make([]string, len(g)), -1
+	for n, l := range g {
+		out[n] = m.fit("    " + l.Text)
+		if focus < 0 && l.Running {
+			focus = n
+		}
+	}
+	return out, focus
 }
 
 func (m *model) note(st runState) string {
@@ -339,34 +416,6 @@ func icon(s jenkins.StageStatus) string {
 	return "?"
 }
 
-// stageText renders one stage; parallel children are shown compactly as
-// `Name [✔ a ‖ ⟳ b]`. The running stage is highlighted.
-func (m *model) stageText(s jenkins.Stage) string {
-	t := icon(s.Status) + " " + s.Name
-	if len(s.Children) > 0 {
-		var ch []string
-		for _, c := range s.Children {
-			ch = append(ch, icon(c.Status)+" "+c.Name)
-		}
-		t += " [" + strings.Join(ch, " ‖ ") + "]"
-	}
-	switch s.Status {
-	case jenkins.StageRunning:
-		return lipgloss.NewStyle().Bold(true).Foreground(m.th.Running).Render(t)
-	case jenkins.StageFailed:
-		return lipgloss.NewStyle().Foreground(m.th.Fail).Render(t)
-	}
-	return t
-}
-
-func (m *model) stageRow(stages []jenkins.Stage) string {
-	var p []string
-	for _, s := range stages {
-		p = append(p, m.stageText(s))
-	}
-	return strings.Join(p, " → ")
-}
-
 func (m *model) detailView() string {
 	st := m.runs[m.selected()]
 	head := []string{m.fit(m.badge(st) + "  " + m.jobName(st.run.Job) + numSuffix(st))}
@@ -377,18 +426,17 @@ func (m *model) detailView() string {
 		head = append(head, m.fit(l))
 	}
 	head = append(head, "")
+	first, curLine := len(head), 0
 	switch {
 	case len(st.stages) > 0:
-		var rows [][]string
-		for _, s := range st.stages {
-			rows = append(rows, m.stageCells(s, ""))
-			for _, c := range s.Children {
-				rows = append(rows, m.stageCells(c, "    "))
+		o := graphOpts{Connectors: true, Now: m.deps.Now(), Width: max(m.availW()-2, 1)}
+		paths := stagePaths(st.stages)
+		for _, l := range m.stageGraph(st.stages, o) {
+			cur := l.Path != nil && m.stageCur < len(paths) && slices.Equal(l.Path, paths[m.stageCur])
+			if cur {
+				curLine = len(head) - first
 			}
-		}
-		w := stageTable.Widths(rows, m.availW()-2)
-		for n, r := range rows {
-			head = append(head, m.fit(m.detailLine(r, w, n == m.stageCur)))
+			head = append(head, m.fit(m.detailLine(l.Text, cur)))
 		}
 	case st.noStages:
 		head = append(head, m.th.MutedTxt.Render("No pipeline stages for this job."))
@@ -399,11 +447,11 @@ func (m *model) detailView() string {
 	}
 	if m.h > 0 && len(head) > m.h {
 		// Keep the highlighted stage on screen: drop lines after the header.
-		top := len(head) - m.stageLines()
+		top := first
 		if top < 0 {
 			top = 0
 		}
-		off := max(top+m.stageCur-(m.h-top-1), top)
+		off := max(top+curLine-(m.h-top-1), top)
 		off = min(off, len(head)-1)
 		if off > top {
 			head = append(append([]string{}, head[:top]...), head[off:]...)
@@ -420,27 +468,14 @@ func numSuffix(st runState) string {
 	return ""
 }
 
-// stageTable lays out the details view's stages: the stage (with a child's
-// indent inside the cell) and its right-aligned duration.
-var stageTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
-	{Min: 10, Shrink: 1},
-	{Align: widgets.Right},
-}}
-
-func (m *model) stageCells(s jenkins.Stage, indent string) []string {
-	d := ""
-	if s.Duration > 0 {
-		d = m.th.MutedTxt.Render(fmtDur(s.Duration))
-	}
-	return []string{indent + m.stageText(jenkins.Stage{Name: s.Name, Status: s.Status}), d}
-}
-
-func (m *model) detailLine(cells []string, w []int, cur bool) string {
+// detailLine is one Stage Graph line of the Details view, with the stage
+// marker in front of the highlighted row.
+func (m *model) detailLine(text string, cur bool) string {
 	lead := "  "
 	if cur {
 		lead = m.th.Selected.Render("▸ ")
 	}
-	return lead + stageTable.Row(cells, w)
+	return lead + text
 }
 
 // jobName is how job is shown: from SetNames when known, otherwise relative

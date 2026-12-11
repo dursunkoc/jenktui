@@ -38,6 +38,26 @@ const (
 	StagePausedInput = "PAUSED_PENDING_INPUT"
 )
 
+// Plugins that add stage structure, for Server.Plugins.
+const (
+	PipelineGraphView = "pipeline-graph-view"
+	BlueOcean         = "blueocean"
+)
+
+// States of the Pipeline Graph View plugin's stages/tree JSON.
+const (
+	GraphQueued   = "queued"
+	GraphRunning  = "running"
+	GraphPaused   = "paused"
+	GraphSkipped  = "skipped"
+	GraphNotBuilt = "not_built"
+	GraphFinished = "finished"
+	GraphSuccess  = "success"
+	GraphUnstable = "unstable"
+	GraphFailure  = "failure"
+	GraphAborted  = "aborted"
+)
+
 // CrumbHeaderName is the CSRF header the fake expects when the crumb issuer is on.
 const (
 	CrumbHeaderName   = "Jenkins-Crumb"
@@ -179,6 +199,36 @@ type Stage struct {
 	Log      string // console output of this node, served by wfapi/log
 }
 
+// GraphStage is one node of the Pipeline Graph View stages/tree JSON, as the
+// plugin sends it: Children are the nested nodes (the branches of a parallel
+// stage, the stages inside a branch) and Next is the next stage of a
+// sequential chain (its nextSibling).
+type GraphStage struct {
+	ID       string // "" = generated ("g1", "g2", ...)
+	Name     string
+	State    string // Graph* constants, or anything for an unknown one
+	Parallel bool   // type PARALLEL (a branch) instead of STAGE
+	Duration time.Duration
+	Start    time.Time
+	Children []GraphStage
+	Next     *GraphStage
+}
+
+// BlueNode is one node of Blue Ocean's runs/<n>/nodes/ JSON, as the plugin
+// sends it (a flat list): a branch has Type "PARALLEL" and FirstParent = the
+// ID of its stage; Edges are the IDs of the next nodes.
+type BlueNode struct {
+	ID          string
+	Name        string
+	State       string // RUNNING, FINISHED, QUEUED, PAUSED, SKIPPED, NOT_BUILT
+	Result      string // SUCCESS, FAILURE, UNSTABLE, ABORTED, NOT_BUILT, UNKNOWN
+	Type        string // "STAGE" (default) or "PARALLEL"
+	FirstParent string // "" = null
+	Edges       []string
+	Duration    time.Duration
+	Start       time.Time
+}
+
 // QueueItem is an entry in the build queue.
 type QueueItem struct {
 	ID         int
@@ -215,6 +265,8 @@ type node struct {
 	disabled bool
 	pipeline bool
 	stages   []Stage
+	graph    []GraphStage        // served by Pipeline Graph View's stages/tree
+	blue     []BlueNode          // served by Blue Ocean's runs/<n>/nodes/
 	log      string              // console output of the last build
 	reports  map[int]*TestReport // by build number; 0 = whatever build is last
 }
@@ -242,6 +294,8 @@ type Server struct {
 	stops          []Stop
 	cancels        []int             // queue item ids passed to /queue/cancelItem
 	rejects        map[string]reject // job full name -> forced answer to trigger POSTs
+	plugins        map[string]bool   // installed plugins that add stage structure; none by default
+	hits           []string          // every request path, in order
 }
 
 type reject struct {
@@ -532,6 +586,51 @@ func (j *Job) Pipeline(stages ...Stage) *Job {
 	return j
 }
 
+// GraphTree sets what Pipeline Graph View's stages/tree answers for the job's
+// last build. It is served only while the plugin is installed (Server.Plugins).
+func (j *Job) GraphTree(stages ...GraphStage) *Job {
+	j.s.mu.Lock()
+	defer j.s.mu.Unlock()
+	j.n.graph = stages
+	return j
+}
+
+// BlueNodes sets what Blue Ocean's runs/<n>/nodes/ answers for the job's last
+// build. It is served only while the plugin is installed (Server.Plugins).
+func (j *Job) BlueNodes(nodes ...BlueNode) *Job {
+	j.s.mu.Lock()
+	defer j.s.mu.Unlock()
+	j.n.blue = nodes
+	return j
+}
+
+// Plugins sets which stage-structure plugins are installed (PipelineGraphView,
+// BlueOcean);
+// the default is none. A plugin's endpoints answer 404 while it is not
+// installed, so it can be switched off mid-test.
+func (s *Server) Plugins(names ...string) *Server {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.plugins = map[string]bool{}
+	for _, n := range names {
+		s.plugins[n] = true
+	}
+	return s
+}
+
+// Hits counts the requests so far whose path contains substr.
+func (s *Server) Hits(substr string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, p := range s.hits {
+		if strings.Contains(p, substr) {
+			n++
+		}
+	}
+	return n
+}
+
 // AddQueueItem adds an item to the queue. ID 0 allocates one; the final ID is returned.
 func (s *Server) AddQueueItem(q QueueItem) int {
 	s.mu.Lock()
@@ -810,6 +909,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+	s.hits = append(s.hits, r.URL.Path)
 	segs := splitPath(r.URL.EscapedPath())
 	for i, sg := range segs {
 		// Decode once, but keep an encoded '/' encoded: branch job names are
@@ -856,6 +956,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	case len(segs) >= 2 && segs[0] == "queue":
 		s.serveQueue(w, r, segs)
+		return
+	}
+
+	if len(segs) > 4 && segs[0] == "blue" && segs[1] == "rest" {
+		s.serveBlueOcean(w, r, segs[4:])
 		return
 	}
 
@@ -960,6 +1065,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		text := `<span class="pipeline-new-node">[Pipeline] ` + html.EscapeString(st.Name) + `</span>` + "\n" +
 			`<span class="pipeline-node-` + rest[3] + `">` + html.EscapeString(st.Log) + `</span>`
 		writeJSON(w, map[string]any{"nodeId": rest[3], "nodeStatus": st.Status, "length": len(text), "hasMore": false, "text": text})
+	case len(rest) == 3 && rest[1] == "stages" && rest[2] == "tree":
+		if !s.plugins[PipelineGraphView] || n.graph == nil || n.last == nil ||
+			(rest[0] != "lastBuild" && rest[0] != strconv.Itoa(n.last.Number)) {
+			http.NotFound(w, r)
+			return
+		}
+		next := 0
+		writeJSON(w, map[string]any{"status": "ok", "data": map[string]any{
+			"complete": !n.last.Building, "stages": graphJSON(n.graph, &next),
+		}})
 	case len(rest) == 2 && rest[0] == "wfapi" && rest[1] == "runs":
 		if !n.pipeline {
 			http.NotFound(w, r)
@@ -1283,6 +1398,47 @@ func findStage(stages []Stage, id string) (Stage, bool) {
 	return Stage{}, false
 }
 
+// graphJSON renders stages as the plugin does, numbering nodes without an ID.
+func graphJSON(stages []GraphStage, next *int) []map[string]any {
+	out := []map[string]any{}
+	for _, st := range stages {
+		out = append(out, graphNodeJSON(st, next))
+	}
+	return out
+}
+
+func graphNodeJSON(st GraphStage, next *int) map[string]any {
+	id := st.ID
+	if id == "" {
+		*next++
+		id = "g" + strconv.Itoa(*next)
+	}
+	typ := "STAGE"
+	if st.Parallel {
+		typ = "PARALLEL"
+	}
+	m := map[string]any{
+		"id": id, "name": st.Name, "state": st.State, "type": typ,
+		"title": st.Name, "pauseDurationMillis": 0,
+		"startTimeMillis": startMillis(st.Start), "totalDurationMillis": st.Duration.Milliseconds(),
+		"children": graphJSON(st.Children, next), "nextSibling": nil,
+	}
+	if st.State == GraphRunning {
+		m["totalDurationMillis"] = nil
+	}
+	if st.Next != nil {
+		m["nextSibling"] = graphNodeJSON(*st.Next, next)
+	}
+	return m
+}
+
+func startMillis(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
 func mustAtoi(s string) int { n, _ := strconv.Atoi(s); return n }
 
 func lastSeg(p string) string {
@@ -1427,4 +1583,49 @@ func canon(key string) string {
 		parts[i] = url.PathEscape(p)
 	}
 	return strings.Join(parts, "/")
+}
+
+// serveBlueOcean answers /blue/rest/organizations/jenkins/<segs>: only
+// pipelines/<name>(/pipelines/<name> | /branches/<name>)*/runs/<n>/nodes/ and
+// only while the plugin is installed. Segments are decoded once, so a branch
+// name sent double-encoded ("feature%252Fx") matches the encoded job key
+// ("feature%2Fx"). The caller holds s.mu.
+func (s *Server) serveBlueOcean(w http.ResponseWriter, r *http.Request, segs []string) {
+	var names []string
+	i := 0
+	for i+1 < len(segs) && (segs[i] == "pipelines" || segs[i] == "branches") {
+		names = append(names, segs[i+1])
+		i += 2
+	}
+	rest := segs[i:]
+	n, ok := s.nodes[strings.Join(names, "/")]
+	if !s.plugins[BlueOcean] || !ok || len(rest) != 3 || rest[0] != "runs" || rest[2] != "nodes" ||
+		n.blue == nil || n.last == nil || rest[1] != strconv.Itoa(n.last.Number) {
+		http.NotFound(w, r)
+		return
+	}
+	out := []map[string]any{}
+	for _, b := range n.blue {
+		typ, edges := b.Type, []map[string]any{}
+		if typ == "" {
+			typ = "STAGE"
+		}
+		for _, e := range b.Edges {
+			edges = append(edges, map[string]any{"id": e, "type": "STAGE"})
+		}
+		var parent any
+		if b.FirstParent != "" {
+			parent = b.FirstParent
+		}
+		var start any
+		if !b.Start.IsZero() {
+			start = b.Start.UTC().Format("2006-01-02T15:04:05.000-0700")
+		}
+		out = append(out, map[string]any{
+			"_class": "io.jenkins.blueocean.rest.impl.pipeline.PipelineNodeImpl",
+			"id":     b.ID, "displayName": b.Name, "state": b.State, "result": b.Result, "type": typ,
+			"firstParent": parent, "edges": edges, "durationInMillis": b.Duration.Milliseconds(), "startTime": start,
+		})
+	}
+	writeJSON(w, out)
 }

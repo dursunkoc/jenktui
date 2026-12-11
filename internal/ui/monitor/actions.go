@@ -1,6 +1,7 @@
 package monitor
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
@@ -159,19 +160,26 @@ func failedLine(stages []jenkins.Stage) int {
 }
 
 func lineWith(stages []jenkins.Stage, status jenkins.StageStatus) int {
-	n := 0
-	for _, s := range stages {
-		if s.Status == status {
-			for j, c := range s.Children {
-				if c.Status == status {
-					return n + 1 + j
-				}
-			}
-			return n
+	var path []int
+	for i, s := range stages {
+		if s.Status != status {
+			continue
 		}
-		n += 1 + len(s.Children)
+		path = []int{i}
+		for cur := s; ; {
+			depth := len(path)
+			next := slices.IndexFunc(cur.Children, func(c jenkins.Stage) bool { return drawnAt(depth, c) && c.Status == status })
+			if next < 0 {
+				break
+			}
+			path, cur = append(path, next), cur.Children[next]
+		}
+		break
 	}
-	return -1
+	if path == nil {
+		return -1
+	}
+	return slices.IndexFunc(stagePaths(stages), func(p []int) bool { return slices.Equal(p, path) })
 }
 
 // focusFailedStage puts the details marker on the failed stage when the
