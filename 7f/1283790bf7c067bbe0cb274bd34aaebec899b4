@@ -1,0 +1,56 @@
+internal/ui/monitor/graph.go
+  s_aff76465bbdc8f::t_f592f2cfef7cdd 5,32,45-48,59-68,129-130,132-135,141-142
+  s_aff76465bbdc8f::t_9490d7f6ec7dd1 95,97-99,102
+  s_aff76465bbdc8f::t_460874179f587d 76,79,85-86,94,96,101
+TODO.md
+  s_aff76465bbdc8f::t_115bad8a51ed7c 141
+internal/jenkins/stagegraph.go
+  s_aff76465bbdc8f::t_04b81c07f50264 148-158,160
+README.md
+  s_aff76465bbdc8f::t_115bad8a51ed7c 31
+internal/ui/monitor/monitor.go
+  s_aff76465bbdc8f::t_f592f2cfef7cdd 660-661,664-669,672
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_115bad8a51ed7c 87-88,92
+internal/ui/monitor/graph_test.go
+  s_aff76465bbdc8f::t_9490d7f6ec7dd1 338,350,432-433,436,438
+  s_aff76465bbdc8f::t_7e27e58ecd0e0f 4-6,323-326,334-336,343-349,351-431,434-435,437,439-507
+  s_aff76465bbdc8f::t_4fdaac05454f91 508
+internal/ui/monitor/logview.go
+  s_aff76465bbdc8f::t_f592f2cfef7cdd 133-135,142-144,146-158,161-163,166
+internal/ui/monitor/render.go
+  s_aff76465bbdc8f::t_d6776f273c305c 431,440,445-505
+  s_aff76465bbdc8f::t_0b3a70284bd323 506
+internal/ui/monitor/actions.go
+  s_aff76465bbdc8f::t_f592f2cfef7cdd 170
+internal/jenkins/stagegraph_test.go
+  s_aff76465bbdc8f::t_6d88d4776d3f77 5,304-322
+  s_aff76465bbdc8f::t_42c1b4e3d524c5 323
+GLOSSARY.md
+  s_aff76465bbdc8f::t_115bad8a51ed7c 49
+internal/jenkins/blueocean.go
+  s_aff76465bbdc8f::t_04b81c07f50264 89-97,103-106,114-115,151-152,155,157-165,174-178,182-186
+  s_aff76465bbdc8f::t_cac7aa98d9f499 187-188
+internal/jenkins/blueocean_test.go
+  s_aff76465bbdc8f::t_686343df4a2590 5,7,195-259
+docs/spec-stage-graph.md
+  s_aff76465bbdc8f::t_115bad8a51ed7c 183-185,187
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_115bad8a51ed7c 144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7f1283790bf7c067bbe0cb274bd34aaebec899b4",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
