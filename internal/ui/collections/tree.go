@@ -1158,7 +1158,12 @@ func (s *treeScreen) renderRow(r trow, cursor bool, w []int) string {
 	case !styled:
 		line = box + " " + strings.ReplaceAll(namePart, folderSep, s.theme.MutedTxt.Render(folderSep)) + rest
 	default:
-		line = style.Render(box + " " + text)
+		// the folder separator stays muted inside the selected or missing style
+		parts := strings.Split(namePart, folderSep)
+		for i, p := range parts {
+			parts[i] = style.Render(p)
+		}
+		line = style.Render(box+" ") + strings.Join(parts, s.theme.MutedTxt.Render(folderSep)) + style.Render(rest)
 	}
 	if badge != "" {
 		line += gap + badge

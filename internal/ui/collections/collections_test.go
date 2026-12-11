@@ -16,6 +16,7 @@ import (
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/ui/catalog"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
+	"github.com/muesli/termenv"
 )
 
 type fakeLister struct{ cat jenkins.Catalog }
@@ -860,5 +861,28 @@ func TestDestinationListTitleIsFolder(t *testing.T) {
 	s := newDest(&env{deps: r.deps, theme: core.NewTheme()}, "Move to", true, nil, func(string) error { return nil })
 	if v := ansi.Strip(s.View()); !strings.Contains(v, "Folder") || strings.Contains(v, "Pipeline") {
 		t.Fatalf("view:\n%s", v)
+	}
+}
+
+func TestFolderSeparatorIsMutedOnSelectedAndMissingRows(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+	r := newRig(t, nestedCat())
+	s := tree(t, r)
+	sep := s.theme.MutedTxt.Render(folderSep)
+	selected := trow{key: "k", name: "app" + folderSep + "main"}
+	s.selected["k"] = true
+	missing := trow{key: "m", name: "app" + folderSep + "main", missing: true}
+	plain := trow{key: "p", name: "app" + folderSep + "main"}
+	w := treeTable.Widths([][]string{{nameCell(plain), ""}}, 80)
+	for name, row := range map[string]trow{"selected": selected, "missing": missing, "plain": plain} {
+		if got := s.renderRow(row, false, w); !strings.Contains(got, sep) {
+			t.Errorf("%s row: separator not muted: %q", name, got)
+		}
+	}
+	// the cursor row stays reverse video as a whole
+	if got := s.renderRow(plain, true, w); strings.Contains(got, sep) {
+		t.Errorf("cursor row should be one reverse-video run: %q", got)
 	}
 }
