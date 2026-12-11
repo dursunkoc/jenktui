@@ -1,0 +1,40 @@
+e2e_test.go
+  s_aff76465bbdc8f::t_b3c0822a008519 1060
+  s_aff76465bbdc8f::t_051d782741feaf 1476-1477,1482,1484
+internal/ui/monitor/graph.go
+  s_aff76465bbdc8f::t_5c1f4b0ac13f15 1-163
+internal/ui/monitor/render.go
+  s_aff76465bbdc8f::t_175588b27ed18b 58-65,67-77,79-81,85,88-90,93,208-214,236-237,239-250,255-261,263-272,274-290,412-413
+internal/ui/monitor/monitor_test.go
+  s_aff76465bbdc8f::t_3a800d1eaed311 255,332,348
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_b347f8b00572e8 144
+internal/ui/monitor/graph_test.go
+  s_aff76465bbdc8f::t_f4965b807db866 45
+  s_aff76465bbdc8f::t_3a800d1eaed311 42-44,46-47,49,51-55,97
+  s_aff76465bbdc8f::t_c527bd578e61fc 1-41,48,50,56-96,98-242
+internal/jenkins/status.go
+  s_aff76465bbdc8f::t_0dc2e3923afa14 259-261,263-268,299-300,303-304
+  s_aff76465bbdc8f::t_ab523a9facc070 292-296
+README.md
+  s_aff76465bbdc8f::t_b347f8b00572e8 29,215
+internal/jenkins/trigger_status_test.go
+  s_aff76465bbdc8f::t_ab523a9facc070 205-206,228-235
+  s_aff76465bbdc8f::t_6e651a7cf9079e 236-237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "abd80de0ed1baffa30e6e4942b71e5c274906bb8",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
