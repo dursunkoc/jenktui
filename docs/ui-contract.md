@@ -112,6 +112,10 @@ Below 60x16 the Router shows `terminal too small, need at least 60x16` (`core.To
 
 `core.RelName(full, parent)` drops the Parent Job's prefix for display. `core.JobName{Name, Branch}` is how a job is shown; `String()` joins a Multibranch project and its branch with `core.BranchSep` (" › "), `Render(th)` draws the separator muted. Do not put a muted separator inside a row that has its own style (cursor, selected): the inner reset would cut that row's highlight short.
 
+## Columns
+
+Any row with several fields is laid out with `widgets.Table` (`internal/ui/widgets/table.go`), never by joining strings with spaces, so each field starts at the same screen column on every row. A screen builds the cells of all its rows, calls `Table.Widths(rows, avail)` once and then `Table.Row(cells, widths)` per row (`Table.Header(widths)` for titles, styled by the caller). Widths fit the widest cell over all rows (not only the visible ones), at least the column title, at most `Column.Max`; width counts screen columns, so wide characters and styled cells are fine. A column whose cells are all empty is left out with its gap. When the row does not fit, columns give way in `Column.Shrink` order, down to `Column.Min` or dropped when `Column.Hide`. Cells are cut with `…`; a row has no trailing spaces. Indent belongs in the first cell's text; the cursor mark and checkbox are drawn by the caller, which passes `avail` less their width. Numbers use `Align: Right`.
+
 ## Keymap
 
 Shared bindings: `KeyUp, KeyDown, KeyEnter, KeyBack (esc), KeyFilter (/), KeyQuit (q), KeyJump (ctrl+p, handled by the Router)`. `?` is reserved for the help panel (`KeyHelp`, `KeyCloseHelp`, handled by the Router) on `FullHelper` screens. Reuse them (`key.Matches(msg, core.KeyBack)`) and return them from `Keys()`; add screen-specific bindings with `key.WithHelp`. Disabled bindings are hidden from the help bar.
