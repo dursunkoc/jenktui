@@ -1,6 +1,6 @@
 # Spec: Aligned columns in every table-like view
 
-Status: decisions agreed with the owner on 2026-12-11 (a grilling session, every recommendation accepted). Implemented and merged into `main` (unreleased: the latest release is `v0.6.1`); `widgets.Table` is the shared column helper.
+Status: decisions agreed with the owner on 2026-12-11 (a grilling session, every recommendation accepted). Implemented and merged into `main` (released in `v1.0.0`); `widgets.Table` is the shared column helper.
 
 ## Problem Statement
 

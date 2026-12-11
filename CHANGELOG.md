@@ -4,7 +4,7 @@ All notable changes to jenktui. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
-## [1.0.0] - not yet released
+## [1.0.0] - 2026-12-11
 
 The first stable release. It adds no new file formats: files written by 0.6.1 load unchanged.
 
