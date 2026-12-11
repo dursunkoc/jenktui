@@ -46,7 +46,7 @@ func TestPresetSavedAndAppliedOnNextTrigger(t *testing.T) {
 	h.key("t")
 	h.expect("Preset", "staging deploy")
 	h.key("down", "enter")
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod", "Passwords are not saved in presets")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod", "Passwords are not saved in presets")
 	h.expectNot(secretValue)
 	h.key("y")
 
@@ -129,16 +129,16 @@ func TestPresetStepPreviewLastUsedCursorAndNumbers(t *testing.T) {
 	h.key("t")
 	h.expectTitle("Trigger")
 	// Sorted by name, numbered, the cursor on the last used one (prod).
-	h.expect("0 No preset (start from the defaults)", "1 dev", "2 prod")
-	h.expect("› 2 prod")
-	h.expect("ENV = prod", "REGION = us", "DRY_RUN = true",
-		"OLD = x (no longer a parameter)", "API_KEY = (asked when triggering)")
+	h.expect("0  No preset (start from the defaults)", "1  dev", "2  prod")
+	h.expect("› 2  prod")
+	h.expect("ENV     = prod", "REGION  = us", "DRY_RUN = true",
+		"OLD     = x (no longer a parameter)", "API_KEY = (asked when triggering)")
 	h.expectNot("leak")
 	h.expectNot("NOTES")
 	h.key("up")
-	h.expect("› 1 dev", "(same as defaults)")
+	h.expect("› 1  dev", "(same as defaults)")
 	h.key("2")
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod")
 	// Nothing was started: last_used is as it was.
 	if got := readFile(t, h.path("presets.toml")); got != twoPresets {
 		t.Fatalf("presets.toml changed:\n%s", got)
@@ -168,7 +168,7 @@ func TestPresetLastUsedWrittenOnlyAfterATriggerStarts(t *testing.T) {
 	// The next trigger starts on dev, the preset just used.
 	h.key("esc")
 	h.key("t")
-	h.expect("› 1 dev")
+	h.expect("› 1  dev")
 }
 
 func TestPresetRenameFromTheStep(t *testing.T) {
@@ -176,7 +176,7 @@ func TestPresetRenameFromTheStep(t *testing.T) {
 	paramJob(f)
 	h := presetsHarness(t, f, twoPresets)
 	h.key("t")
-	h.expect("› 2 prod")
+	h.expect("› 2  prod")
 	h.key("r")
 	h.expect("Rename preset: prod")
 	h.key("backspace", "backspace", "backspace", "backspace")
@@ -187,7 +187,7 @@ func TestPresetRenameFromTheStep(t *testing.T) {
 	h.key("backspace", "backspace", "backspace", "backspace")
 	h.typeText("live")
 	h.key("enter")
-	h.expect("Renamed prod to live for team/api/deploy", "1 dev", "2 live")
+	h.expect("Renamed prod to live for team/api/deploy", "1  dev", "2  live")
 	got := readFile(t, h.path("presets.toml"))
 	if !strings.Contains(got, `name = 'live'`) && !strings.Contains(got, `name = "live"`) {
 		t.Fatalf("not renamed:\n%s", got)
@@ -233,7 +233,7 @@ func TestJumpPresetRowEscWalksBackFormThenTheScreenItWasOpenedOver(t *testing.T)
 	h.key("ctrl+p")
 	h.typeText("deploy ▸ prod")
 	h.key("enter")
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod", "  REGION = us")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod", "  REGION  = us")
 	h.expectNot("No preset")
 	h.key("esc")
 	h.expectNot("Ready to trigger")
@@ -268,7 +268,7 @@ func TestJumpListsPresetsAndOpensTheTriggerInTheSelectionMonitor(t *testing.T) {
 	h.typeText("prod")
 	h.expectNot("▸ dev")
 	h.key("enter")
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod")
 	// Esc: summary -> form -> the screen below the palette (it was replaced).
 	h.key("esc", "esc")
 	h.expectTitle("Collections")

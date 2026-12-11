@@ -191,7 +191,7 @@ func oneJobStore() *fakeStore {
 func TestPresetsOneJob(t *testing.T) {
 	h := startWith(t, oneApp(oneJobStore()), "app")
 	h.wantView("Preset")
-	h.wantView("› 0 No preset (start from the defaults)")
+	h.wantView("› 0  No preset (start from the defaults)")
 	h.wantView("other")
 	h.wantView("staging")
 	h.wantNoView("of 1 jobs")
@@ -199,7 +199,7 @@ func TestPresetsOneJob(t *testing.T) {
 	h.keys("enter")
 	h.wantView("dev")
 	h.keys("esc") // back to the step
-	h.wantView("0 No preset (start from the defaults)")
+	h.wantView("0  No preset (start from the defaults)")
 	h.keys("down", "down", "enter") // staging
 	h.wantView("Ready to trigger 1 job")
 	h.wantView("ENV = prod")
@@ -216,7 +216,7 @@ func TestPresetsOneJob(t *testing.T) {
 	h.wantView("Ready to trigger 1 job")
 	h.wantNoView("Passwords are not saved")
 	h.keys("esc", "esc") // back to the form, then the step
-	h.wantView("0 No preset (start from the defaults)")
+	h.wantView("0  No preset (start from the defaults)")
 	h.keys("esc")
 	if len(h.nav) == 0 {
 		t.Fatal("no pop")

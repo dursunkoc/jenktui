@@ -18,6 +18,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/paramsmerge"
+	"github.com/dursunkoc/jenktui/internal/presetview"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
 	"github.com/dursunkoc/jenktui/internal/ui/params"
 )
@@ -248,6 +249,9 @@ func (s *screen) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		s.w, s.h = m.Width, m.Height
 		s.resizeForms()
+		if len(s.summary) > 0 && s.final != nil {
+			s.buildSummary()
+		}
 		return s, nil
 	case spinner.TickMsg:
 		var c tea.Cmd
@@ -552,6 +556,13 @@ func (s *screen) enterSummary() {
 			}
 		}
 	}
+	s.buildSummary()
+	s.cursor = min(s.cursor, len(s.jobs)-1)
+	s.st = stSummary
+}
+
+// buildSummary draws the summary lines from s.final at the current width.
+func (s *screen) buildSummary() {
 	s.summary, s.jobStart = nil, nil
 	for _, j := range s.jobs {
 		s.jobStart = append(s.jobStart, len(s.summary))
@@ -571,16 +582,20 @@ func (s *screen) enterSummary() {
 			names = append(names, n)
 		}
 		sort.Strings(names)
+		pairs := make([]presetview.Pair, 0, len(names))
 		for _, n := range names {
 			v := params.Masked(types[n], vals[n])
 			if v == "" {
 				v = s.th.MutedTxt.Render("(empty)")
 			}
-			s.summary = append(s.summary, fmt.Sprintf("  %s = %s", n, strings.ReplaceAll(v, "\n", "⏎")))
+			pairs = append(pairs, presetview.Pair{Name: n, Value: strings.ReplaceAll(v, "\n", "⏎")})
+		}
+		// Names line up their "=" within the job's block; values are cut at
+		// the screen edge (the two-space indent is outside the width).
+		for _, l := range presetview.Format(pairs, max(s.w-2, 0)) {
+			s.summary = append(s.summary, "  "+l)
 		}
 	}
-	s.cursor = min(s.cursor, len(s.jobs)-1)
-	s.st = stSummary
 }
 
 // summaryLines is the summary with the highlighted job marked.

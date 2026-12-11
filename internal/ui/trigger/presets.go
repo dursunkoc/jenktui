@@ -10,11 +10,13 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/paramsmerge"
 	"github.com/dursunkoc/jenktui/internal/presetview"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
 	"github.com/dursunkoc/jenktui/internal/ui/params"
+	"github.com/dursunkoc/jenktui/internal/ui/widgets"
 )
 
 // PresetStore reads and writes Presets. Values are parameter name -> value.
@@ -316,36 +318,51 @@ func (s *screen) presetKeys() []key.Binding {
 func (s *screen) presetView() string {
 	rows := s.presetRows()
 	s.prow = max(min(s.prow, len(rows)), 0)
-	lines := []string{"0 No preset (start from the defaults)"}
-	width := 0
-	for _, r := range rows {
-		width = max(width, len([]rune(r.name)))
-	}
+	// Rows 1..n are a table: number key, preset name, "i of n jobs". The
+	// widths come from every preset, so scrolling never moves a column. Row
+	// 0 is one free-text line.
+	tbl := widgets.Table{Gap: "  ", Columns: []widgets.Column{
+		{},
+		{Min: 8, Shrink: 1},
+		{Align: widgets.Right},
+	}}
+	cells := make([][]string, len(rows))
 	for i, r := range rows {
-		num := "  "
+		num, count := "", ""
 		if i < maxNumbered {
-			num = fmt.Sprintf("%d ", i+1)
+			num = fmt.Sprintf("%d", i+1)
 		}
-		lines = append(lines, num+fmt.Sprintf("%-*s", width, r.name))
+		if len(s.jobs) > 1 {
+			count = fmt.Sprintf("%d of %d jobs", len(r.jobs), len(s.jobs))
+		}
+		cells[i] = []string{num, r.name, count}
 	}
+	avail := 1 << 20
+	if s.w > 0 {
+		avail = max(s.w-2, 1)
+	}
+	widths := tbl.Widths(cells, avail)
+	noPreset := ansi.Truncate("0  No preset (start from the defaults)", avail, "…")
 	free := max(s.h-len(s.notes)-8, 6)
-	body := min(len(lines), max(free/2, 3))
+	body := min(len(rows)+1, max(free/2, 3))
 	start := 0
 	if s.prow >= body {
 		start = s.prow - body + 1
 	}
-	end := min(start+body, len(lines))
+	end := min(start+body, len(rows)+1)
 	var b strings.Builder
 	b.WriteString(s.banner() + s.th.Title.Render("Preset") + "\n\n")
 	for i := start; i < end; i++ {
-		count := ""
-		if i > 0 && len(s.jobs) > 1 {
-			count = s.th.MutedTxt.Render(fmt.Sprintf("  %d of %d jobs", len(rows[i-1].jobs), len(s.jobs)))
+		line := noPreset
+		if i > 0 {
+			line = tbl.Row(cells[i-1], widths)
 		}
 		if i == s.prow {
-			b.WriteString(s.th.Selected.Render("› "+lines[i]) + count + "\n")
+			b.WriteString(s.th.Selected.Render("› "+line) + "\n")
+		} else if i > 0 && len(s.jobs) > 1 {
+			b.WriteString("  " + s.mutedCount(line, cells[i-1][2]) + "\n")
 		} else {
-			b.WriteString("  " + lines[i] + count + "\n")
+			b.WriteString("  " + line + "\n")
 		}
 	}
 	if s.prow > 0 {
@@ -371,6 +388,15 @@ func (s *screen) presetView() string {
 		b.WriteString("\n" + s.th.FailTxt.Render(s.pmsg))
 	}
 	return b.String()
+}
+
+// mutedCount is a preset row with its trailing count (the last cell, right
+// aligned) drawn muted.
+func (s *screen) mutedCount(line, count string) string {
+	if count == "" || !strings.HasSuffix(line, count) {
+		return line
+	}
+	return strings.TrimSuffix(line, count) + s.th.MutedTxt.Render(count)
 }
 
 // preview is the shared preview of a preset row, grouped by job when several

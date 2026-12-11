@@ -1155,7 +1155,7 @@ func TestTriggerSingleJobWithAllParameterTypes(t *testing.T) {
 
 	// summary: values listed, the password masked.
 	h.expect("Ready to trigger 1 job(s)", "team/api/deploy")
-	h.expect("  ENV = prod", "  DRY_RUN = true", "  REGION = us", "  API_KEY = ••••", "  NOTES = line-2")
+	h.expect("  ENV     = prod", "  DRY_RUN = true", "  REGION  = us", "  API_KEY = ••••", "  NOTES   = line-2")
 	h.expectNot(secretValue)
 
 	// n goes back to the form (values kept), enter submits again.
@@ -1163,7 +1163,7 @@ func TestTriggerSingleJobWithAllParameterTypes(t *testing.T) {
 	h.expect("(password)")
 	h.expectNot(secretValue)
 	h.key("enter")
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod")
 	if len(f.Triggers()) != 0 {
 		t.Fatal("triggered before confirming")
 	}
@@ -1190,7 +1190,7 @@ func TestTriggerParamDefaultsAreSentAsIs(t *testing.T) {
 	h.openCollection("Ops")
 	h.key("t")
 	h.key("enter", "enter", "enter", "enter", "enter") // accept every default
-	h.expect("  ENV = staging", "  DRY_RUN = false", "  REGION = eu", "  NOTES = line")
+	h.expect("  ENV     = staging", "  DRY_RUN = false", "  REGION  = eu", "  NOTES   = line")
 	h.key("enter") // enter also confirms the summary
 	tr := triggerFor(t, f, "team/api/deploy")
 	want := vals("ENV", "staging", "DRY_RUN", "false", "REGION", "eu", "API_KEY", "", "NOTES", "line")
@@ -1312,7 +1312,7 @@ func parseSummary(text string, jobs []string) map[string]map[string]string {
 		}
 		if cur != nil {
 			if k, v, ok := strings.Cut(l, " = "); ok {
-				cur[k] = v
+				cur[strings.TrimSpace(k)] = v
 			}
 		}
 	}
@@ -1817,7 +1817,7 @@ func TestRerunFromMonitorPrefillsFormAndTracksNewBuild(t *testing.T) {
 	h.typeText(secretValue)          // the password is asked for again
 	h.key("enter")
 	h.key("enter") // NOTES -> submit
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod", "  DRY_RUN = true", "  REGION = ap", "  NOTES = line-9")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod", "  DRY_RUN = true", "  REGION  = ap", "  NOTES   = line-9")
 	h.expectNot(secretValue)
 	h.key("y")
 
