@@ -1,0 +1,242 @@
+package monitor
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/dursunkoc/jenktui/internal/jenkins"
+	"github.com/dursunkoc/jenktui/internal/ui/core"
+)
+
+var graphNow = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
+func graphStages() []jenkins.Stage {
+	return []jenkins.Stage{
+		{Name: "Provision", Status: jenkins.StageSuccess, Duration: 12 * time.Second},
+		{Name: "Test", Status: jenkins.StageRunning, StartTime: graphNow.Add(-62 * time.Second), Children: []jenkins.Stage{
+			{Name: "unit", Status: jenkins.StageSuccess, Duration: 20 * time.Second},
+			{Name: "integration", Status: jenkins.StageRunning, StartTime: graphNow.Add(-42 * time.Second), Children: []jenkins.Stage{
+				{Name: "setup", Status: jenkins.StageSuccess, Duration: 5 * time.Second},
+				{Name: "run", Status: jenkins.StageRunning},
+			}},
+		}},
+		{Name: "Deploy", Status: jenkins.StageNotExecuted},
+	}
+}
+
+func graphText(lines []graphLine) []string {
+	var out []string
+	for _, l := range lines {
+		out = append(out, ansi.Strip(l.Text))
+	}
+	return out
+}
+
+func TestGraphDrawsNodesBranchesAndChain(t *testing.T) {
+	m := columnsModel(100)
+	got := strings.Join(graphText(m.stageGraph(graphStages(), graphOpts{Width: 60, Connectors: true, Now: graphNow})), "\n")
+	// a branch that is not the last keeps the │ down its chain
+	st := graphStages()
+	st[1].Children = append(st[1].Children, jenkins.Stage{Name: "lint", Status: jenkins.StageNotExecuted})
+	if g := graphText(m.stageGraph(st, graphOpts{Width: 60, Now: graphNow})); !strings.HasPrefix(g[4], "│  ✔ setup") || g[6] != "└─ ○ lint" {
+		t.Fatalf("chain under a middle branch: %q", g)
+	}
+	want := strings.Join([]string{
+		"●─ Provision        12s",
+		"│",
+		"◉─ Test           1m02s",
+		"├─ ✔ unit           20s",
+		"└─ ⟳ integration    42s",
+		"   ✔ setup           5s",
+		"   ⟳ run",
+		"│",
+		"○─ Deploy",
+	}, "\n")
+	if got != want {
+		t.Fatalf("graph:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestGraphLastBranchAndNoConnectors(t *testing.T) {
+	m := columnsModel(100)
+	st := []jenkins.Stage{{Name: "Test", Status: jenkins.StageRunning, Children: []jenkins.Stage{
+		{Name: "a", Status: jenkins.StageSuccess},
+		{Name: "b", Status: jenkins.StageFailed, Children: []jenkins.Stage{{Name: "c", Status: jenkins.StageFailed}}},
+	}}, {Name: "Next", Status: jenkins.StageNotExecuted}}
+	got := graphText(m.stageGraph(st, graphOpts{Width: 40, Now: graphNow}))
+	want := []string{"◉─ Test", "├─ ✔ a", "└─ ✘ b", "   ✘ c", "○─ Next"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestGraphColumnsLineUp(t *testing.T) {
+	m := columnsModel(100)
+	st := graphStages()
+	st[0].Name = "日本語ステージ"
+	lines := m.stageGraph(st, graphOpts{Width: 60, Connectors: true, Now: graphNow})
+	node := map[string]int{}
+	var ends = map[int]bool{}
+	for _, l := range lines {
+		s := ansi.Strip(l.Text)
+		if strings.HasSuffix(s, "s") && strings.ContainsAny(s, "0123456789") && l.Path != nil {
+			ends[lipgloss.Width(s)] = true
+		}
+		// the node (or connector) column is the first column on every row
+		r := []rune(s)
+		node[string(r[0])]++
+	}
+	if len(ends) != 1 {
+		t.Errorf("durations do not end in one column: %v\n%s", ends, strings.Join(graphText(lines), "\n"))
+	}
+	for g := range node {
+		if !strings.Contains("●│◉├○└ ", g) {
+			t.Errorf("unexpected first column glyph %q", g)
+		}
+	}
+	for _, l := range lines {
+		if strings.HasSuffix(ansi.Strip(l.Text), " ") {
+			t.Errorf("trailing space: %q", ansi.Strip(l.Text))
+		}
+	}
+}
+
+func TestGraphMinWidthDropsDurationsBeforeCuttingNames(t *testing.T) {
+	m := columnsModel(100)
+	st := []jenkins.Stage{
+		{Name: "Provision", Status: jenkins.StageSuccess, Duration: 12 * time.Second},
+		{Name: "Test", Status: jenkins.StageRunning, StartTime: graphNow.Add(-62 * time.Second)},
+	}
+	// "●─ Provision" is 12 wide; with durations the table needs 12+2+5.
+	got := graphText(m.stageGraph(st, graphOpts{Width: 14, Now: graphNow}))
+	if strings.Join(got, "|") != "●─ Provision|◉─ Test" {
+		t.Fatalf("durations dropped, names whole: %q", got)
+	}
+	got = graphText(m.stageGraph(st, graphOpts{Width: 8, Now: graphNow}))
+	if got[0] != "●─ Prov…" {
+		t.Fatalf("names cut only after durations: %q", got)
+	}
+	got = graphText(m.stageGraph(st, graphOpts{Width: core.MinWidth - 4, Now: graphNow}))
+	for _, l := range got {
+		if lipgloss.Width(l) > core.MinWidth-4 {
+			t.Fatalf("line too wide at MinWidth: %q", l)
+		}
+	}
+}
+
+func TestGraphPausedAndShapesWithoutColour(t *testing.T) {
+	m := columnsModel(100)
+	st := []jenkins.Stage{
+		{Name: "a", Status: jenkins.StageSuccess}, {Name: "b", Status: jenkins.StageRunning},
+		{Name: "c", Status: jenkins.StageNotExecuted}, {Name: "d", Status: jenkins.StageFailed},
+		{Name: "e", Status: jenkins.StageUnstable}, {Name: "f", Status: jenkins.StagePaused},
+		{Name: "g", Status: jenkins.StageAborted}, {Name: "h", Status: jenkins.StageUnknown},
+	}
+	got := graphText(m.stageGraph(st, graphOpts{Width: 60, Now: graphNow}))
+	shapes := map[string]string{}
+	for _, l := range got {
+		r := []rune(l)
+		g := string(r[0])
+		// success and unstable share ● by spec; every other state has its own shape
+		shapes[g] += string(r[3])
+	}
+	if len(shapes) != 7 || shapes["●"] != "ae" {
+		t.Fatalf("shapes %v\n%s", shapes, strings.Join(got, "\n"))
+	}
+	if got[5] != "⏸─ f waiting for input" {
+		t.Fatalf("paused row %q", got[5])
+	}
+}
+
+func TestGraphPathsAndSelectable(t *testing.T) {
+	m := columnsModel(100)
+	lines := m.stageGraph(graphStages(), graphOpts{Width: 60, Connectors: true, Now: graphNow})
+	n := 0
+	for _, l := range lines {
+		if l.Path != nil {
+			n++
+		}
+	}
+	if n != 7 || len(lines) != 9 {
+		t.Fatalf("selectable %d of %d lines", n, len(lines))
+	}
+	if p := lines[5].Path; len(p) != 3 || p[0] != 1 || p[1] != 1 || p[2] != 0 {
+		t.Fatalf("chain path %v", lines[5].Path)
+	}
+}
+
+func graphListModel(w, h int) *model {
+	m := columnsModel(w)
+	m.h = h
+	m.runs[0].phase, m.runs[0].result = phRunning, ""
+	m.runs[0].build = jenkins.Build{Number: 7, Building: true, Timestamp: graphNow.Add(-time.Minute)}
+	m.runs[0].stages = graphStages()
+	m.runs[1].stages = []jenkins.Stage{
+		{Name: "Build", Status: jenkins.StageSuccess}, {Name: "Lint", Status: jenkins.StageSuccess},
+		{Name: "Verify", Status: jenkins.StageRunning}, {Name: "Ship", Status: jenkins.StageNotExecuted},
+		{Name: "Done", Status: jenkins.StageNotExecuted},
+	}
+	return m
+}
+
+func TestListShowsGraphForCursorBuildAndNoteForOthers(t *testing.T) {
+	m := graphListModel(120, 40)
+	m.cursor = 0
+	v := ansi.Strip(m.body())
+	for _, w := range []string{"●─ Provision", "◉─ Test", "└─", "○─ Deploy", "Verify · 3 of 5"} {
+		if w == "└─" {
+			continue
+		}
+		if !strings.Contains(v, w) {
+			t.Errorf("missing %q:\n%s", w, v)
+		}
+	}
+	if strings.Contains(v, "Test · 2 of 3") {
+		t.Errorf("the cursor build keeps its graph, not the Note summary:\n%s", v)
+	}
+	if strings.Contains(v, "●─ Build") {
+		t.Errorf("only the cursor build draws a graph:\n%s", v)
+	}
+	m.cursor = 1
+	v = ansi.Strip(m.body())
+	if !strings.Contains(v, "◉─ Verify") || !strings.Contains(v, "Test · 2 of 3") || strings.Contains(v, "●─ Provision") {
+		t.Errorf("cursor on the second build:\n%s", v)
+	}
+}
+
+func TestListDropsConnectorsThenScrolls(t *testing.T) {
+	m := graphListModel(120, 40)
+	m.cursor = 0
+	full := len(strings.Split(m.body(), "\n"))
+	// 4 runs, graph 9 lines with connectors, 7 without. Header takes 2.
+	m.h = 2 + 4 + 9 - 1 // one line short with connectors
+	v := ansi.Strip(m.body())
+	if strings.Contains(v, "│\n") || strings.Count(v, "\n")+1 > m.h {
+		t.Fatalf("connectors dropped, graph fits (full=%d h=%d):\n%s", full, m.h, v)
+	}
+	if !strings.Contains(v, "○─ Deploy") || !strings.Contains(v, "●─ Provision") {
+		t.Fatalf("whole compact graph shown:\n%s", v)
+	}
+	m.h = 2 + 4 + 4 // too short even compact: scroll by line
+	v = ansi.Strip(m.body())
+	if got := len(strings.Split(v, "\n")); got > m.h {
+		t.Fatalf("%d lines > h=%d", got, m.h)
+	}
+	if !strings.Contains(v, "⟳ run") {
+		t.Fatalf("scrolled to keep the running stage in view:\n%s", v)
+	}
+}
+
+func TestStageSummaryNote(t *testing.T) {
+	m := graphListModel(120, 40)
+	if got := m.stageSummary(m.runs[1].stages); got != "Verify · 3 of 5" {
+		t.Fatal(got)
+	}
+	if got := m.stageSummary(nil); got != "" {
+		t.Fatal(got)
+	}
+}

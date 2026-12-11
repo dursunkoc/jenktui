@@ -252,7 +252,7 @@ func TestLifecycleAndContext(t *testing.T) {
 		t.Fatalf("running: %+v", m.runs[0])
 	}
 	v := ansi.Strip(shown(m))
-	for _, w := range []string{"RUNNING", "job", "#7", "1m00s", "✔ Build → ⟳ Test"} {
+	for _, w := range []string{"RUNNING", "job", "#7", "1m00s", "●─ Build", "◉─ Test"} {
 		if !strings.Contains(v, w) {
 			t.Errorf("view missing %q:\n%s", w, v)
 		}
@@ -329,7 +329,7 @@ func TestNavigationDetailsAndTruncation(t *testing.T) {
 		stages: []jenkins.Stage{
 			{Name: "Build", Status: jenkins.StageSuccess, Duration: 5 * time.Second},
 			{Name: "Verify", Status: jenkins.StageRunning, Children: []jenkins.Stage{{Name: "unit", Status: jenkins.StageSuccess}, {Name: "it", Status: jenkins.StageRunning}}},
-			{Name: "Deploy-to-production-environment", Status: jenkins.StageNotExecuted},
+			{Name: "Deploy-to-production-environment-in-the-eu-west-region", Status: jenkins.StageNotExecuted},
 		},
 	}
 	m, _ := newModel(c, Run{Job: "a", Ref: jenkins.QueueRef{ID: 1}}, Run{Job: "b", Ref: jenkins.QueueRef{ID: 2}})
@@ -345,7 +345,7 @@ func TestNavigationDetailsAndTruncation(t *testing.T) {
 		t.Fatal("up")
 	}
 	v := m.View() // the body; the Router fits the subtitle to the title row
-	if !strings.Contains(ansi.Strip(v), "Verify [✔ unit ‖ ⟳ it]") {
+	if sv := ansi.Strip(v); !strings.Contains(sv, "◉─ Verify") || !strings.Contains(sv, "├─ ✔ unit") || !strings.Contains(sv, "└─ ⟳ it") {
 		t.Fatalf("parallel rendering:\n%s", ansi.Strip(v))
 	}
 	for _, l := range strings.Split(v, "\n") {

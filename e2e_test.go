@@ -1057,7 +1057,7 @@ func TestTriggerSingleJobNoParamsThroughMonitor(t *testing.T) {
 			h.expectRow(tc.job, "RUNNING", "#40")
 			h.expectNot("QUEUED")
 			if tc.pipeline {
-				h.expect("✔ Compile", "⟳ Package", "○ Deploy")
+				h.expect("●─ Compile", "◉─ Package", "○─ Deploy")
 			} else {
 				h.expectNot("Compile", "⟳")
 			}
@@ -1473,15 +1473,15 @@ func TestMonitorStageLog(t *testing.T) {
 	h.key("m")
 	h.key("enter")
 	h.expect("team/api/deploy #7", "Build", "Deploy")
-	// The marker starts on the failed step (sh); up goes to the Deploy stage.
-	h.key("up")
+	// The marker starts on the failed stage (Deploy). wfapi's stageFlowNodes
+	// are steps, not branches, so they are not rows of their own.
 	h.key("l")
 	h.expect("stage Deploy", "kubectl: connection refused")
 	h.expectNot("compiled fine", "whole build output")
 	h.key("esc")
-	h.key("up") // compile
+	h.key("up") // Build
 	h.key("l")
-	h.expect("step compile (Build)", "compiled fine")
+	h.expect("stage Build", "compiled fine")
 	h.expectNot("kubectl")
 	h.key("esc")
 	h.key("L")

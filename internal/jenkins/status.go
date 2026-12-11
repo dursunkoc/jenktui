@@ -256,13 +256,16 @@ const (
 	StageUnknown     StageStatus = "unknown"
 )
 
-// Stage is one pipeline stage; Children preserve parallel branches / nested nodes.
+// Stage is one pipeline stage; Children are the stages nested under it
+// (parallel branches). wfapi stages are flat: its stageFlowNodes are steps,
+// not branches, and are not read into Children.
 type Stage struct {
-	ID       string // node id; the key of its console output
-	Name     string
-	Status   StageStatus
-	Duration time.Duration
-	Children []Stage
+	ID        string // node id; the key of its console output
+	Name      string
+	Status    StageStatus
+	Duration  time.Duration
+	StartTime time.Time // zero when unknown; the running stage's elapsed time is Now minus this
+	Children  []Stage
 }
 
 func normaliseStage(s string) StageStatus {
@@ -286,17 +289,19 @@ func normaliseStage(s string) StageStatus {
 }
 
 type wfStage struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Status   string    `json:"status"`
-	Duration int64     `json:"durationMillis"`
-	Children []wfStage `json:"stageFlowNodes"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Status   string `json:"status"`
+	Duration int64  `json:"durationMillis"`
+	Start    int64  `json:"startTimeMillis"`
 }
 
+// convert reads one wfapi stage or step. stageFlowNodes are steps, not
+// parallel branches, so they are not turned into Children.
 func (w wfStage) convert() Stage {
 	st := Stage{ID: w.ID, Name: w.Name, Status: normaliseStage(w.Status), Duration: time.Duration(w.Duration) * time.Millisecond}
-	for _, ch := range w.Children {
-		st.Children = append(st.Children, ch.convert())
+	if w.Start > 0 {
+		st.StartTime = time.UnixMilli(w.Start)
 	}
 	return st
 }
