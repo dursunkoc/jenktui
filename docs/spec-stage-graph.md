@@ -2,6 +2,8 @@
 
 Status: decisions agreed with the owner on 2026-12-11 (a grilling session; every recommendation accepted). Implementation started on branch `stage-graph` at the owner's request. Terms (**Stage**, **Parallel Branch**, **Stage Graph**) are in GLOSSARY.md.
 
+Built on branch `stage-graph` (tickets 01 to 06). Deviations from the text below are listed under "As built" at the end; the owner's real-Jenkins checks are open.
+
 ## Problem Statement
 
 The Run Monitor shows the stages of a running build as one horizontal line under its row (`✔ Build → ⟳ Test → ○ Deploy`). It has three weaknesses:
@@ -169,3 +171,17 @@ If a graph looks wrong, the owner can paste the plugin's JSON for one run, with 
 - **Commits:** one per ticket, in this order: (1) the Stage Graph in the list from `wfapi`; (2) the Details view; (3) parallel branches from Pipeline Graph View; (4) Blue Ocean as the second source and (5) folding many branches, which can be built in parallel; (6) screenshots, wiki and the final pass. Each carries its own docs.
 - **Checks before each commit:** `gofmt -l .`, `go vet ./...`, `GOOS=linux GOARCH=386 go vet ./...` and `go test -count=1 ./...`.
 - **Release:** merged and released only when the owner asks, together with the aligned columns as `v0.7.0` unless the owner says otherwise.
+
+## As built
+
+Where the implementation differs from, or settles a question left open by, the text above:
+
+- **Tall graphs** follow the first running line; there is no scroll key.
+- **Branches and chains** are drawn only for stages marked `Stage.Parallel` (the plugins set it); `Children` of a `wfapi` stage are steps and are never drawn as branches.
+- **"None" is remembered only after wfapi answered.** A freestyle job (wfapi 404 too) teaches nothing, so the plugins are probed again until a Pipeline job answers.
+- **Blue Ocean edge-following covers branch chains only.** Top-level stages keep the order of the node list.
+- **Blue Ocean branch detection:** a job is a Multibranch branch when its parent is a Multibranch Project that `ListCatalog` has seen, or when its last path segment contains `%`. A branch named `main` is recognised only after the catalog was read.
+- **`startTime`** (Blue Ocean) is assumed to be an ISO-8601 timestamp such as `2026-12-11T10:00:00.000+0000`; unconfirmed on a real Jenkins.
+- **Folding:** only a finished successful branch folds. Aborted and waiting branches stay visible.
+- **Log header:** the log modal says `branch X (S)` for a branch of stage S and `stage X (B, S)` for a stage in a chain of branch B.
+- **Note column:** the `<stage> · k of n` summary is skipped while a poll error is shown in the Note column.

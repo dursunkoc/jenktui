@@ -204,7 +204,7 @@ jobs = ["shop/payments/main", "shop/payments/feature%2Frefund-flow"]
 	h.key("s") // show the successful jobs too
 	time.Sleep(600 * time.Millisecond)
 	h.send(spinner.TickMsg{}) // let the refresh spinner's minimum visible time end
-	h.key("down") // the running integration build: its Stage Graph opens under it
+	h.key("down")             // the running integration build: its Stage Graph opens under it
 	h.expect("integration")
 	snap("monitor", 24)
 	h.key("up")
