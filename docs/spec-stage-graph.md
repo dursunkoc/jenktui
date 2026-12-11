@@ -162,6 +162,7 @@ Only the owner's Jenkins can prove these; the documented JSON shapes are the bes
 - Blue Ocean's URL for a folder job and a Multibranch branch (the double-encoded branch name).
 - That `finished` and the states above map the way the table says.
 - That the plugins' node ids and the `wfapi` ids agree (not needed by this design, since a plugin answers on its own, but worth knowing).
+- The real shape of a branch's sequential chain (children vs nextSibling): the client reads both, a chain under the branch's `children` and one hanging off the branch node as its `nextSibling`.
 
 If a graph looks wrong, the owner can paste the plugin's JSON for one run, with job names removed if wanted. Never a token.
 
@@ -185,3 +186,5 @@ Where the implementation differs from, or settles a question left open by, the t
 - **Folding:** only a finished successful branch folds. Aborted and waiting branches stay visible.
 - **Log header:** the log modal says `branch X (S)` for a branch of stage S and `stage X (B, S)` for a stage in a chain of branch B.
 - **Note column:** the `<stage> · k of n` summary is skipped while a poll error is shown in the Note column.
+- **Chain shapes:** a Pipeline Graph View branch's chain is read both ways, as `nextSibling` of the branch node and as items (each with its own `nextSibling` chain) under its `children`; which one a real Jenkins sends is an open check.
+- **Source errors:** a source that answers an HTTP error status (401, 403, 500, ...) is skipped for that call (the next source, then wfapi) and nothing is remembered, so the next refresh asks again; a transport error (timeout, refused) is returned. A 404 or a non-JSON body still means "absent" and teaches the answer. When a source failed, a later source that answers is not remembered either.

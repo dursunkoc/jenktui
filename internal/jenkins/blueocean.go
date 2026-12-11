@@ -35,23 +35,14 @@ func (c *Client) blueOceanStages(ctx context.Context, fullName string, number in
 		}
 		resp, err := c.do(ctx, http.MethodGet, jobPath(fullName)+"/lastBuild/api/json?tree=number", &r)
 		if err != nil {
-			if resp != nil && resp.StatusCode == http.StatusNotFound {
-				return nil, errSourceAbsent
-			}
-			return nil, err
+			return nil, sourceError(resp, err)
 		}
 		number = r.Number
 	}
 	var nodes []boNode
 	resp, err := c.do(ctx, http.MethodGet, c.blueOceanPath(fullName)+"/runs/"+strconv.Itoa(number)+"/nodes/", &nodes)
 	if err != nil {
-		if resp != nil && resp.StatusCode == http.StatusNotFound {
-			return nil, errSourceAbsent
-		}
-		if resp != nil && resp.StatusCode == http.StatusOK && strings.HasPrefix(err.Error(), "decode response") {
-			return nil, errSourceAbsent // not JSON, such as a login page
-		}
-		return nil, err
+		return nil, sourceError(resp, err)
 	}
 	return boTree(nodes), nil
 }
@@ -113,6 +104,19 @@ func boTree(nodes []boNode) []Stage {
 	}
 	seen := map[string]bool{}
 	var build func(n boNode, parallel bool) Stage
+	// chainAfter follows a branch's edges: the next nodes of the group are
+	// stages in a row inside the branch.
+	chainAfter := func(head boNode, inGroup map[string]bool) []Stage {
+		var chain []Stage
+		for cur := head; ; {
+			next, ok := nextInGroup(cur, byID, inGroup, seen)
+			if !ok {
+				return chain
+			}
+			chain = append(chain, build(next, false))
+			cur = next
+		}
+	}
 	build = func(n boNode, parallel bool) Stage {
 		seen[n.ID] = true
 		st := Stage{ID: n.ID, Name: n.Name, Parallel: parallel, Status: normaliseBO(n.State, n.Result)}
@@ -139,26 +143,12 @@ func boTree(nodes []boNode) []Stage {
 			}
 			// A head of the group: a branch of this stage, or (inside a
 			// branch) the first stage of its chain.
-			st.Children = append(st.Children, build(g, g.Type == "PARALLEL" && !parallel))
-			// Follow the chain of a branch by edges: the next nodes are
-			// stages in a row inside the branch.
-			if g.Type == "PARALLEL" && !parallel {
-				br := &st.Children[len(st.Children)-1]
-				for cur := g; ; {
-					var next *boNode
-					for _, e := range cur.Edges {
-						if x, ok := byID[e.ID]; ok && inGroup[e.ID] && !seen[e.ID] {
-							next = &x
-							break
-						}
-					}
-					if next == nil {
-						break
-					}
-					br.Children = append(br.Children, build(*next, false))
-					cur = *next
-				}
+			isBranch := g.Type == "PARALLEL" && !parallel
+			child := build(g, isBranch)
+			if isBranch {
+				child.Children = append(child.Children, chainAfter(g, inGroup)...)
 			}
+			st.Children = append(st.Children, child)
 		}
 		return st
 	}
@@ -167,6 +157,17 @@ func boTree(nodes []boNode) []Stage {
 		out = append(out, build(n, false))
 	}
 	return out
+}
+
+// nextInGroup is the first node cur has an edge to that is in the group and
+// not built yet.
+func nextInGroup(cur boNode, byID map[string]boNode, inGroup, seen map[string]bool) (boNode, bool) {
+	for _, e := range cur.Edges {
+		if x, ok := byID[e.ID]; ok && inGroup[e.ID] && !seen[e.ID] {
+			return x, true
+		}
+	}
+	return boNode{}, false
 }
 
 func parseBOTime(s string) time.Time {
@@ -179,32 +180,4 @@ func parseBOTime(s string) time.Time {
 		}
 	}
 	return time.Time{}
-}
-
-func normaliseBO(state, result string) StageStatus {
-	switch strings.ToUpper(state) {
-	case "FINISHED":
-		switch strings.ToUpper(result) {
-		case "SUCCESS":
-			return StageSuccess
-		case "FAILURE":
-			return StageFailed
-		case "UNSTABLE":
-			return StageUnstable
-		case "ABORTED":
-			return StageAborted
-		case "NOT_BUILT":
-			return StageNotExecuted
-		}
-		return StageUnknown
-	case "RUNNING":
-		return StageRunning
-	case "QUEUED", "NOT_BUILT":
-		return StageNotExecuted
-	case "SKIPPED":
-		return StageAborted
-	case "PAUSED":
-		return StagePaused
-	}
-	return StageUnknown
 }

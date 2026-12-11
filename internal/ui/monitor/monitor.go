@@ -660,15 +660,10 @@ func stagePaths(stages []jenkins.Stage) [][]int {
 	var out [][]int
 	for i, s := range stages {
 		out = append(out, []int{i})
-		for j, b := range s.Children {
-			if !drawnAt(1, b) {
-				continue
-			}
+		for _, j := range drawnChildren(stageDepth, s) {
 			out = append(out, []int{i, j})
-			for k, c := range b.Children {
-				if drawnAt(2, c) {
-					out = append(out, []int{i, j, k})
-				}
+			for _, k := range drawnChildren(branchDepth, s.Children[j]) {
+				out = append(out, []int{i, j, k})
 			}
 		}
 	}

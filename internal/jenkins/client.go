@@ -111,6 +111,9 @@ func escSeg(p string) string {
 	return url.PathEscape(p)
 }
 
+// errDecode marks a 2xx answer whose body is not the expected JSON.
+var errDecode = errors.New("decode response")
+
 func (c *Client) do(ctx context.Context, method, path string, out any) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, nil)
 	if err != nil {
@@ -133,7 +136,7 @@ func (c *Client) do(ctx context.Context, method, path string, out any) (*http.Re
 	}
 	if out != nil {
 		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-			return resp, fmt.Errorf("decode response: %w", err)
+			return resp, fmt.Errorf("%w: %w", errDecode, err)
 		}
 	} else {
 		_, _ = io.Copy(io.Discard, resp.Body)

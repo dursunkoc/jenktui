@@ -61,42 +61,29 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 		st := m.stageStyle(s.Status)
 		name := st.Render(nodeGlyph(s.Status)+"─") + " " + m.stageName(s)
 		add(name, m.stageDur(s, o.Now), []int{i}, s.Status == jenkins.StageRunning)
-		var drawn []int // branches to draw, in order; -1 is the fold line
-		folded := 0
-		for j, b := range s.Children {
-			if drawnAt(1, b) {
-				drawn = append(drawn, j)
+		branches := drawnChildren(stageDepth, s)
+		drawn := foldBranches(s.Children, branches)
+		if !o.FoldBranches {
+			drawn = drawn[:0]
+			for _, j := range branches {
+				drawn = append(drawn, drawnBranch{index: j})
 			}
 		}
-		if o.FoldBranches && len(drawn) > foldOver {
-			var keep []int
-			for _, j := range drawn {
-				if s.Children[j].Status == jenkins.StageSuccess {
-					folded++
-					if folded == 1 {
-						keep = append(keep, -1)
-					}
-					continue
-				}
-				keep = append(keep, j)
-			}
-			drawn = keep
-		}
-		for n, j := range drawn {
+		for n, d := range drawn {
 			tee, pipe := "├─ ", "│  "
 			if n == len(drawn)-1 {
 				tee, pipe = "└─ ", "   "
 			}
-			if j < 0 {
-				add(st.Render(tee)+m.stageStyle(jenkins.StageSuccess).Render(icon(jenkins.StageSuccess))+" "+m.th.MutedTxt.Render(fmt.Sprintf("%d more succeeded", folded)), "", nil, false)
+			if d.folded > 0 {
+				add(st.Render(tee)+m.stageStyle(jenkins.StageSuccess).Render(icon(jenkins.StageSuccess))+" "+m.th.MutedTxt.Render(fmt.Sprintf("%d more succeeded", d.folded)), "", nil, false)
 				continue
 			}
+			j := d.index
 			b := s.Children[j]
 			add(st.Render(tee)+m.branchName(b), m.stageDur(b, o.Now), []int{i, j}, b.Status == jenkins.StageRunning)
-			for k, c := range b.Children {
-				if drawnAt(2, c) {
-					add(st.Render(pipe)+m.branchName(c), m.stageDur(c, o.Now), []int{i, j, k}, c.Status == jenkins.StageRunning)
-				}
+			for _, k := range drawnChildren(branchDepth, b) {
+				c := b.Children[k]
+				add(st.Render(pipe)+m.branchName(c), m.stageDur(c, o.Now), []int{i, j, k}, c.Status == jenkins.StageRunning)
 			}
 		}
 	}
@@ -117,10 +104,65 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 	return out
 }
 
+// Depths of the graph for drawnAt and drawnChildren: the depth of the parent
+// whose children are asked about.
+const (
+	stageDepth  = 1 // a top-level stage: its children are branches
+	branchDepth = 2 // a branch: its children are the chain of stages in it
+)
+
 // drawnAt reports whether child is drawn under a parent that sits depth
-// levels down the graph (1 = a top-level stage, 2 = a branch): a stage's
-// Parallel children are its branches, a branch's other children its chain.
-func drawnAt(depth int, child jenkins.Stage) bool { return child.Parallel == (depth == 1) }
+// levels down the graph (stageDepth, branchDepth): a stage's Parallel
+// children are its branches, a branch's other children its chain.
+func drawnAt(depth int, child jenkins.Stage) bool { return child.Parallel == (depth == stageDepth) }
+
+// drawnChildren is the traversal rule of the graph, in one place: the indexes
+// of the children of parent (at depth) that are drawn, in order.
+func drawnChildren(depth int, parent jenkins.Stage) []int {
+	var out []int
+	for i, c := range parent.Children {
+		if drawnAt(depth, c) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// drawnBranch is one line under a stage: the branch at index, or, when folded
+// is above zero, the line that stands for that many folded branches.
+type drawnBranch struct {
+	index  int
+	folded int
+}
+
+// foldBranches turns the drawn branch indexes of a stage into its lines. A
+// stage with more than foldOver branches shows its successful ones as one
+// "N more succeeded" line, put where the first of them was.
+func foldBranches(branches []jenkins.Stage, drawn []int) []drawnBranch {
+	out := make([]drawnBranch, 0, len(drawn))
+	if len(drawn) <= foldOver {
+		for _, j := range drawn {
+			out = append(out, drawnBranch{index: j})
+		}
+		return out
+	}
+	foldAt, folded := -1, 0
+	for _, j := range drawn {
+		if branches[j].Status == jenkins.StageSuccess {
+			if folded == 0 {
+				foldAt = len(out)
+				out = append(out, drawnBranch{})
+			}
+			folded++
+			continue
+		}
+		out = append(out, drawnBranch{index: j})
+	}
+	if folded > 0 {
+		out[foldAt].folded = folded
+	}
+	return out
+}
 
 // stageName is a stage's name, bold while it runs, with the paused text.
 func (m *model) stageName(s jenkins.Stage) string {

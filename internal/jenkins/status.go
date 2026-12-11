@@ -290,6 +290,54 @@ func normaliseStage(s string) StageStatus {
 	return StageUnknown
 }
 
+func normalisePGV(s string) StageStatus {
+	switch strings.ToLower(s) {
+	case "success", "finished":
+		return StageSuccess
+	case "failure":
+		return StageFailed
+	case "running":
+		return StageRunning
+	case "queued", "not_built":
+		return StageNotExecuted
+	case "skipped", "aborted":
+		return StageAborted
+	case "paused":
+		return StagePaused
+	case "unstable":
+		return StageUnstable
+	}
+	return StageUnknown
+}
+
+func normaliseBO(state, result string) StageStatus {
+	switch strings.ToUpper(state) {
+	case "FINISHED":
+		switch strings.ToUpper(result) {
+		case "SUCCESS":
+			return StageSuccess
+		case "FAILURE":
+			return StageFailed
+		case "UNSTABLE":
+			return StageUnstable
+		case "ABORTED":
+			return StageAborted
+		case "NOT_BUILT":
+			return StageNotExecuted
+		}
+		return StageUnknown
+	case "RUNNING":
+		return StageRunning
+	case "QUEUED", "NOT_BUILT":
+		return StageNotExecuted
+	case "SKIPPED":
+		return StageAborted
+	case "PAUSED":
+		return StagePaused
+	}
+	return StageUnknown
+}
+
 type wfStage struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
