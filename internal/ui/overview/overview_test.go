@@ -10,6 +10,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/dursunkoc/jenktui/internal/jenkins"
@@ -116,7 +117,7 @@ func TestCountsFailedRunningQueuedPerCollection(t *testing.T) {
 		}
 	}
 	v := f.view()
-	for _, sub := range []string{"Nightly", "2 failed · 1 running · 1 queued", "1 queued", "no jobs", "1 unreadable"} {
+	for _, sub := range []string{"Nightly", "4 jobs", "2 failed", "1 running", "1 queued", "0 jobs", "1 unreadable"} {
 		if !strings.Contains(v, sub) {
 			t.Errorf("view missing %q:\n%s", sub, v)
 		}
@@ -355,5 +356,44 @@ func TestOverviewIsBusyWhileACollectionIsOpening(t *testing.T) {
 	f.s.Update(tea.KeyMsg{Type: tea.KeyDown})
 	if f.s.Busy() {
 		t.Fatal("still busy after a key")
+	}
+}
+
+func TestColumnsStartAtTheSameScreenColumnOnEveryRow(t *testing.T) {
+	f := newFixture(sampleClient(), nil, nil)
+	f.s.w, f.s.loaded = 80, true
+	f.s.rows = []counts{
+		{name: "A", jobs: 3, failed: 12},
+		{name: "日本語の長い名前", jobs: 120, running: 1, queued: 5},
+		{name: "Quite a long collection name", jobs: 1, unreadable: 2},
+		{name: "Empty"},
+	}
+	lines := strings.Split(f.view(), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("want 4 rows:\n%s", strings.Join(lines, "\n"))
+	}
+	// each word starts at the same screen column on every row that has it
+	for _, word := range []string{"jobs", "failed", "running", "queued", "unreadable"} {
+		col := -1
+		for _, l := range lines {
+			i := strings.Index(l, " "+word)
+			if i < 0 {
+				continue
+			}
+			c := lipgloss.Width(l[:i])
+			if col >= 0 && c != col {
+				t.Errorf("%q starts at %d and %d:\n%s", word, col, c, strings.Join(lines, "\n"))
+			}
+			col = c
+		}
+		if col < 0 {
+			t.Errorf("no row has %q", word)
+		}
+	}
+	if strings.Contains(f.view(), "missing") {
+		t.Errorf("a status that is zero everywhere has no column:\n%s", f.view())
+	}
+	if strings.Contains(f.view(), "nothing failed") || strings.Contains(f.view(), "no jobs") {
+		t.Errorf("old summary text:\n%s", f.view())
 	}
 }
