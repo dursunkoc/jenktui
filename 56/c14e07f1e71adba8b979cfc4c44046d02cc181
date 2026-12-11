@@ -1,0 +1,21 @@
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_09664c6def8243 42
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_09664c6def8243 144,162,178,180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "56c14e07f1e71adba8b979cfc4c44046d02cc181",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
