@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_aff76465bbdc8f::t_2f74a56dc96331 7-8
+TODO.md
+  s_aff76465bbdc8f::t_fd4e05707566e0 7
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_cef92117f1e213 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f1f1981e1a9ee3d78327e0ac345a55cc5dc305e8",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
