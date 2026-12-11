@@ -607,15 +607,16 @@ func TestCollectionsLifecycle(t *testing.T) {
 	}
 }
 
-// The Collections tree starts one blank line under the title.
+// The Collections tree starts one blank line under the title, and a titled
+// header row sits between the filter row and the rows.
 func TestCollectionsListBlankLineUnderTitle(t *testing.T) {
 	f := newFixture(t)
 	h := newApp(t, f, withCollections(collectionsTOML("Ops", "team/web/test", "team/api/build")))
 	h.loginOK()
 	h.openCollections()
 	rows := strings.Split(h.screenText(), "\n")
-	if !strings.HasPrefix(rows[0], "Collections") || rows[1] != "" || rows[2] != "press / to filter" || !strings.HasPrefix(rows[4], "> [ ] ▸ Ops") {
-		t.Fatalf("collections rows:\n%s", strings.Join(rows[:6], "\n"))
+	if !strings.HasPrefix(rows[0], "Collections") || rows[1] != "" || rows[2] != "press / to filter" || !strings.HasPrefix(strings.TrimSpace(rows[4]), "Name") || !strings.HasPrefix(rows[5], "> [ ] ▸ Ops") {
+		t.Fatalf("collections rows:\n%s", strings.Join(rows[:7], "\n"))
 	}
 }
 
