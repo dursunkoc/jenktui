@@ -286,7 +286,7 @@ func TestContextSectionCausesAndCommits(t *testing.T) {
 		t.Fatalf("context fetched %d times, want 1", c.ctxN["a"])
 	}
 	v := ansi.Strip(m.detailView())
-	for _, want := range []string{"Started by alice", "abc1234 bob: fix login", "… and 1 more commits"} {
+	for _, want := range []string{"Started by alice", "abc1234  bob  fix login", "… and 1 more commits"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("details lack %q:\n%s", want, v)
 		}

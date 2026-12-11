@@ -87,3 +87,77 @@ func TestRunRowsNarrowTerminal(t *testing.T) {
 		t.Errorf("history should be hidden: %q", h)
 	}
 }
+
+func TestStageDurationsLineUp(t *testing.T) {
+	m := columnsModel(100)
+	m.runs[0].stages = []jenkins.Stage{
+		{Name: "Build", Status: jenkins.StageSuccess, Duration: 2*time.Minute + 3*time.Second},
+		{Name: "日本語ステージ", Status: jenkins.StageSuccess, Duration: 9 * time.Second, Children: []jenkins.Stage{
+			{Name: "unit", Status: jenkins.StageSuccess, Duration: 12 * time.Minute},
+			{Name: "lint", Status: jenkins.StageSuccess},
+		}},
+		{Name: "Deploy", Status: jenkins.StageSuccess, Duration: 45 * time.Second},
+	}
+	m.cursor = 0
+	var rows []string
+	for _, l := range strings.Split(ansi.Strip(m.detailView()), "\n") {
+		for _, n := range []string{"Build", "ステージ", "unit", "lint", "Deploy"} {
+			if strings.Contains(l, n) {
+				rows = append(rows, l)
+				break
+			}
+		}
+	}
+	if len(rows) != 5 {
+		t.Fatalf("rows = %q", rows)
+	}
+	ends := map[int]bool{}
+	for _, r := range rows {
+		if strings.Contains(r, "lint") { // empty duration cell stays blank at its width
+			if lipgloss.Width(r) != lipgloss.Width(rows[0]) {
+				t.Errorf("blank cell lost its width: %q", r)
+			}
+			continue
+		}
+		ends[lipgloss.Width(r)] = true
+	}
+	if len(ends) != 1 {
+		t.Errorf("durations do not end in one column: %q", rows)
+	}
+}
+
+func TestCommitColumnsStartTogether(t *testing.T) {
+	m, _ := mdModel(nil, jenkins.BuildContext{
+		Causes: []jenkins.Cause{{Text: "Started by user x"}},
+		Changes: []jenkins.Change{
+			{ID: "abcdef0123", Author: "Al", Message: "first"},
+			{ID: "1234567890", Author: "A very long author name indeed", Message: "second\nbody"},
+			{ID: "fedcba9876", Author: "日本語の作者", Message: "third"},
+			{ID: "0000000000", Author: "", Message: "fourth"},
+			{ID: "1111111111", Author: "Bo", Message: "fifth"},
+			{ID: "2222222222", Author: "Cy", Message: "sixth"},
+		},
+	})
+	st := runState{run: Run{Job: "a"}, phase: phFinished, num: 5, result: "SUCCESS", build: jenkins.Build{Number: 5}}
+	m.runs[0] = st
+	runMD(m, m.fetchContext(st))
+	var l []string
+	for _, x := range m.contextLines(st) {
+		l = append(l, ansi.Strip(x))
+	}
+	if len(l) != 7 || l[0] != "Started by user x" || l[6] != "… and 1 more commits" {
+		t.Fatalf("lines = %q", l)
+	}
+	for i, want := range []string{"first", "second", "third", "fourth", "fifth"} {
+		r := l[1+i]
+		if got := lipgloss.Width(r[:strings.Index(r, want)]); got != 7+2+20+2 {
+			t.Errorf("message %q starts at %d, want 31: %q", want, got, r)
+		}
+		if strings.Contains(r, ":") {
+			t.Errorf("colon left in %q", r)
+		}
+	}
+	if !strings.Contains(l[2], "A very long author …") {
+		t.Errorf("author not cut: %q", l[2])
+	}
+}
