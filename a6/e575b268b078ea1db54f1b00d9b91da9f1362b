@@ -1,0 +1,25 @@
+internal/ui/monitor/render.go
+  s_aff76465bbdc8f::t_8ae169aea43224 13,57,59,63,70,141-157,159,162,165,167,169-178,180-193,195
+internal/ui/monitor/columns_test.go
+  s_aff76465bbdc8f::t_028a5c58fd4b38 1-89
+README.md
+  s_aff76465bbdc8f::t_7a1994d7717bc6 214
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_661e55da8a443b 144-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a6e575b268b078ea1db54f1b00d9b91da9f1362b",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
