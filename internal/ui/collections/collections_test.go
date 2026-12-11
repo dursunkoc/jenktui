@@ -3,6 +3,7 @@ package collections
 import (
 	"context"
 	"errors"
+	"github.com/charmbracelet/x/ansi"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -850,5 +851,14 @@ func TestTreeColumnsAlignAtEveryDepthAndStayWhenFoldersOpen(t *testing.T) {
 	scr = typeText(scr, "short")
 	if b, s := cols3(); b != b0 || s != s0 {
 		t.Fatalf("columns moved on filter: %d,%d -> %d,%d", b0, s0, b, s)
+	}
+}
+
+// The destination list's first column is titled Folder.
+func TestDestinationListTitleIsFolder(t *testing.T) {
+	r := newRig(t, jenkins.Catalog{}, config.Collection{Name: "A"})
+	s := newDest(&env{deps: r.deps, theme: core.NewTheme()}, "Move to", true, nil, func(string) error { return nil })
+	if v := ansi.Strip(s.View()); !strings.Contains(v, "Folder") || strings.Contains(v, "Pipeline") {
+		t.Fatalf("view:\n%s", v)
 	}
 }

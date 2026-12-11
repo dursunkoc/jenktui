@@ -271,3 +271,43 @@ func TestPresetsErrorIsAWarning(t *testing.T) {
 		t.Fatalf("view:\n%s", v)
 	}
 }
+
+// A preset row is "<job> ▸ <preset>" with the job's branch in the Branch
+// column, in line with the branch of the job rows; a branch's own "/" stays.
+func TestPresetRowsShowTheBranchInTheBranchColumn(t *testing.T) {
+	f := newFixture(t, func() (Data, error) {
+		return Data{
+			Jobs: []jenkins.Job{
+				{FullName: "team/app/feature%2Fx", Multibranch: "team/app", Branch: "feature/x"},
+				{FullName: "team/日本語"},
+				{FullName: "team/web/test"},
+			},
+			Presets: map[string][]string{"team/app/feature%2Fx": {"smoke"}, "team/web/test": {"full"}},
+		}, nil
+	})
+	f.run(f.s.Init())
+	lines := strings.Split(f.view(), "\n")
+	var head string
+	var rows []string
+	for _, ln := range lines {
+		if strings.Contains(ln, "Branch") {
+			head = ln
+		}
+		if strings.Contains(ln, "feature/x") || strings.Contains(ln, "日本語") || strings.Contains(ln, "web › test") {
+			rows = append(rows, ln)
+		}
+	}
+	if head == "" || len(rows) != 5 {
+		t.Fatalf("head %q, rows %q in:\n%s", head, rows, f.view())
+	}
+	if !strings.Contains(f.view(), "app ▸ smoke") || strings.Contains(f.view(), "app / feature") || strings.Contains(f.view(), "feature›x") || strings.Contains(f.view(), "feature › x") {
+		t.Fatalf("name or branch wrong:\n%s", f.view())
+	}
+	col := func(s, sub string) int { return ansi.StringWidth(s[:strings.Index(s, sub)]) }
+	want := col(head, "Branch")
+	for _, r := range rows {
+		if strings.Contains(r, "feature/x") && col(r, "feature/x") != want {
+			t.Fatalf("branch not under Branch title:\n%s\n%s", head, r)
+		}
+	}
+}

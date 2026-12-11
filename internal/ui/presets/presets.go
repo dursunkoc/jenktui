@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/dursunkoc/jenktui/internal/jenkins"
@@ -916,8 +917,9 @@ func (s *screen) list(n int) []string {
 		return []string{s.th.MutedTxt.Render("no matches")}
 	}
 	lines := make([]string, len(v))
+	w := s.widths()
 	for i, r := range v {
-		lines[i] = s.line(r, i == s.cursor)
+		lines[i] = s.line(r, i == s.cursor, w)
 	}
 	if s.cursor < s.off {
 		s.off = s.cursor
@@ -933,9 +935,40 @@ func (s *screen) list(n int) []string {
 	return out
 }
 
-func (s *screen) line(r trow, cur bool) string {
+// cells is the two cells of a row: the lead (arrow, box and name, with the
+// job rows' indent) and the tail ("N jobs", or the MISSING badge on a job).
+func (s *screen) cells(r trow) (lead, tail string) {
+	if r.preset {
+		return "▸ [ ] " + r.g.name, plural(len(r.g.entries), "job")
+	}
+	if r.e.missing {
+		return "  [ ] " + r.e.label, ansi.Strip(s.th.Badge(core.StatusMissing))
+	}
+	return "  [ ] " + r.e.label, ""
+}
+
+// widths sizes the lead and tail columns over every row of the tree, the job
+// rows of collapsed presets and rows the filter hides included, so the columns
+// stay put as the cursor, the open set and the filter change.
+func (s *screen) widths() []int {
+	var rows [][]string
+	for _, g := range s.groups {
+		l, t := s.cells(trow{preset: true, g: g})
+		rows = append(rows, []string{l, t})
+		for _, e := range g.entries {
+			l, t := s.cells(trow{g: g, e: e})
+			rows = append(rows, []string{l, t})
+		}
+	}
+	tb := widgets.Table{Columns: []widgets.Column{{Shrink: 1, Min: 8}, {Align: widgets.Right}}, Gap: "  "}
+	return tb.Widths(rows, s.w-2) // 2 for the cursor mark
+}
+
+func (s *screen) line(r trow, cur bool, w []int) string {
 	var text string
 	checked := false
+	indent := ""
+	tail := ""
 	if r.preset {
 		es := s.matching(r.g)
 		n := 0
@@ -954,19 +987,27 @@ func (s *screen) line(r trow, cur bool) string {
 			arrow = "▾"
 		}
 		text = arrow + " " + box + " " + r.g.name
-		tail := s.th.MutedTxt.Render("  " + plural(len(r.g.entries), "job"))
-		return s.mark(text, cur, checked, "") + tail
+		_, tail = s.cells(r)
+		tail = s.th.MutedTxt.Render(tail)
+	} else {
+		indent = "  "
+		box := "[ ]"
+		if s.checked[r.e.key()] {
+			box, checked = "[x]", true
+		}
+		text = box + " " + r.e.label
+		if r.e.missing {
+			tail = s.th.Badge(core.StatusMissing)
+		}
 	}
-	box := "[ ]"
-	if s.checked[r.e.key()] {
-		box, checked = "[x]", true
+	text = ansi.Truncate(text, max(w[0]-len(indent), 0), "…")
+	pad := strings.Repeat(" ", max(w[0]-len(indent)-lipgloss.Width(text), 0))
+	out := s.mark(text, cur, checked, indent)
+	if tail == "" {
+		return out
 	}
-	text = box + " " + r.e.label
-	tail := ""
-	if r.e.missing {
-		tail = "  " + s.th.Badge(core.StatusMissing)
-	}
-	return s.mark(text, cur, checked, "  ") + tail
+	tw := w[1]
+	return out + pad + "  " + strings.Repeat(" ", max(tw-lipgloss.Width(tail), 0)) + tail
 }
 
 // mark prefixes text with the cursor mark (or blanks) and indent, styled by

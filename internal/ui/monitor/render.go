@@ -10,6 +10,7 @@ import (
 
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
+	"github.com/dursunkoc/jenktui/internal/ui/widgets"
 )
 
 // View is the body; an open confirm prompt takes its last line.
@@ -53,19 +54,20 @@ func (m *model) body() string {
 		return m.detailView()
 	}
 	var blocks [][]string
+	cw := m.colWidths()
 	for vi, i := range vis {
-		blocks = append(blocks, m.block(vi, i))
+		blocks = append(blocks, m.blockAt(vi, i, cw))
 	}
 	// Window the blocks so the cursor stays visible (one line is the blank
 	// line under the title; the status line is the Subtitle).
-	avail := m.h - 1
+	avail := m.h - 2
 	start := 0
 	if m.h > 0 {
 		for start < m.cursor && lines(blocks[start:m.cursor+1]) > avail {
 			start++
 		}
 	}
-	out := []string{""}
+	out := []string{"", m.fit("  " + m.th.MutedTxt.Render(runTable.Header(cw)))}
 	for _, b := range blocks[start:] {
 		out = append(out, b...)
 	}
@@ -136,29 +138,61 @@ func (m *model) fit(s string) string {
 	return ansi.Truncate(s, m.w, "…")
 }
 
-func (m *model) block(vi, i int) []string {
+// runTable lays out the run rows: Status, Pipeline, Build, Duration, Age,
+// History, Note. When the row does not fit, the note is cut first, then the
+// history is hidden, then the Pipeline shrinks to 12.
+var runTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
+	{Title: "Status"},
+	{Title: "Pipeline", Min: 12, Shrink: 3},
+	{Title: "Build", Align: widgets.Right},
+	{Title: "Duration", Align: widgets.Right},
+	{Title: "Age", Align: widgets.Right},
+	{Title: "History", Hide: true, Shrink: 2},
+	{Title: "Note", Shrink: 1},
+}}
+
+// cells are the table cells of one run, styled; empty ones stay blank.
+func (m *model) cells(st runState) []string {
+	c := make([]string, 7)
+	c[0], c[1] = m.badge(st), m.jobName(st.run.Job)
+	if st.num > 0 {
+		c[2] = fmt.Sprintf("#%d", st.num)
+	}
+	if d, ok := m.elapsed(st); ok {
+		c[3] = m.th.MutedTxt.Render(m.durText(st, d))
+	}
+	if t := m.ageText(st); t != "" {
+		c[4] = m.th.MutedTxt.Render(t)
+	}
+	c[5] = m.dots(st)
+	if t := m.note(st); t != "" {
+		c[6] = m.th.MutedTxt.Render(t)
+	}
+	return c
+}
+
+// colWidths sizes the columns over every run (not only the visible ones).
+func (m *model) colWidths() []int {
+	rows := make([][]string, len(m.runs))
+	for i, st := range m.runs {
+		rows[i] = m.cells(st)
+	}
+	avail := 1 << 20
+	if m.w > 0 {
+		avail = m.w - 2
+	}
+	return runTable.Widths(rows, avail)
+}
+
+func (m *model) block(vi, i int) []string { return m.blockAt(vi, i, m.colWidths()) }
+
+func (m *model) blockAt(vi, i int, w []int) []string {
 	st := m.runs[i]
 	cur := "  "
 	if vi == m.cursor {
 		cur = m.th.Selected.Render("▸ ")
 	}
-	parts := []string{m.badge(st), m.jobName(st.run.Job)}
-	if st.num > 0 {
-		parts = append(parts, fmt.Sprintf("#%d", st.num))
-	}
-	if d, ok := m.elapsed(st); ok {
-		parts = append(parts, m.th.MutedTxt.Render(m.durText(st, d)))
-	}
-	if t := m.ageText(st); t != "" {
-		parts = append(parts, m.th.MutedTxt.Render(t))
-	}
-	if t := m.note(st); t != "" {
-		parts = append(parts, m.th.MutedTxt.Render(t))
-	}
-	if d := m.dots(st); d != "" {
-		parts = append(parts, d)
-	}
-	out := []string{m.fit(cur + strings.Join(parts, "  "))}
+	out := []string{m.fit(cur + runTable.Row(m.cells(st), w))}
 	if row := m.stageRow(st.stages); row != "" && st.phase == phRunning {
 		out = append(out, m.fit("    "+row))
 	}
