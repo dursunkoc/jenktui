@@ -31,6 +31,8 @@ type Options struct {
 	// NoSelect hides the checkbox column and ignores space, a and n: the list
 	// is for picking one row (the jump palette), not several.
 	NoSelect bool
+	// NameTitle is the title over the name column; "Pipeline" when empty.
+	NameTitle string
 }
 
 var (
@@ -438,8 +440,9 @@ func (l *List) View() string {
 		return b.String()
 	}
 	end := min(l.offset+l.rows(), len(v))
+	lt := l.table()
 	w, branchCol := l.widths()
-	b.WriteString("\n\n" + strings.Repeat(" ", l.leadW()) + l.theme.MutedTxt.Render(listTable.Header(w)))
+	b.WriteString("\n\n" + strings.Repeat(" ", l.leadW()) + l.theme.MutedTxt.Render(lt.Header(w)))
 	for r := l.offset; r < end; r++ {
 		it := l.items[v[r]]
 		box := "[ ]"
@@ -461,14 +464,14 @@ func (l *List) View() string {
 		switch {
 		case branchCol && hasBadge(it):
 			rw[1] = w[1]
-			pad = listTable.total(rw)
+			pad = lt.total(rw)
 		case branchCol && it.Branch != "":
 			// nothing after it: no need to cut or pad
 			rw[1] = max(w[1], lipgloss.Width(it.Branch))
 			pad = 0
 		}
 		name := Cell(nameOf(it), w[0], Left)
-		text := listTable.Row([]string{nameOf(it), it.Branch}, rw)
+		text := lt.Row([]string{nameOf(it), it.Branch}, rw)
 		text += strings.Repeat(" ", max(pad-lipgloss.Width(text), 0))
 		line := lead + text
 		// Style the text once, so nested ANSI resets cannot cut a highlight short.
@@ -527,11 +530,17 @@ const (
 // listTable lays out the name, branch and status columns. When a row would
 // be wider than the list the name column shrinks first, then the branch
 // column; the status column never does.
-var listTable = Table{Gap: colGap, Columns: []Column{
-	{Title: headName, Min: minNameW, Shrink: 1},
-	{Title: headBranch, Min: minBranchW, Shrink: 2},
-	{Title: headStatus},
-}}
+func (l *List) table() Table {
+	name := l.opts.NameTitle
+	if name == "" {
+		name = headName
+	}
+	return Table{Gap: colGap, Columns: []Column{
+		{Title: name, Min: minNameW, Shrink: 1},
+		{Title: headBranch, Min: minBranchW, Shrink: 2},
+		{Title: headStatus},
+	}}
+}
 
 // folderSep replaces "/" between the folders of a name in the name column:
 // "team/api/build" is shown as "team › api › build".
@@ -570,6 +579,7 @@ func (l *List) leadW() int {
 // move while scrolling or filtering. A branch with no badge after it (such
 // as a placeholder's "(no branches)") does not widen its column.
 func (l *List) widths() (w []int, branchCol bool) {
+	lt := l.table()
 	rows := make([][]string, len(l.items))
 	for i, it := range l.items {
 		branchCol = branchCol || it.Branch != ""
@@ -583,7 +593,7 @@ func (l *List) widths() (w []int, branchCol bool) {
 		}
 		rows[i] = row
 	}
-	w = listTable.Widths(rows, l.w-l.leadW())
+	w = lt.Widths(rows, l.w-l.leadW())
 	if branchCol && w[1] == 0 {
 		// only badge-less rows have a branch: the column still exists
 		w[1] = len(headBranch)

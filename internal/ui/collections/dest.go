@@ -30,7 +30,7 @@ type destScreen struct {
 
 func newDest(e *env, title string, allowTop bool, blocked map[string]bool, onPick func(string) error) *destScreen {
 	s := &destScreen{env: e, title: title, onPick: onPick, w: 80, h: 20,
-		list: widgets.NewList(e.theme, widgets.Options{NoSelect: true})}
+		list: widgets.NewList(e.theme, widgets.Options{NoSelect: true, NameTitle: "Folder"})}
 	var items []widgets.Item
 	if allowTop {
 		items = append(items, widgets.Item{Key: topKey, Label: "(top level)"})
