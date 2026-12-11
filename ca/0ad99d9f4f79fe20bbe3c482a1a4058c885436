@@ -1,0 +1,27 @@
+internal/ui/presets/tree_test.go
+  s_aff76465bbdc8f::t_82ddd43013fe89 10,551-553,556-557,568,570-573
+  s_aff76465bbdc8f::t_53287d415c15b0 550,554-555,558-567,569,574-584
+internal/ui/presets/presets.go
+  s_aff76465bbdc8f::t_d387cbbc08da43 920,922,938-944,946,948-967,970-971,990-1001,1003-1007,1009-1010
+  s_aff76465bbdc8f::t_57ce8fccb7080f 18,945,947
+README.md
+  s_aff76465bbdc8f::t_8afa2aac682b63 213
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_ccfb73e52df9f0 178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ca0ad99d9f4f79fe20bbe3c482a1a4058c885436",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
