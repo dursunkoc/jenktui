@@ -39,4 +39,4 @@ The full list is in the README under "Known limitations".
 
 ## Thanks
 
-To everyone who tried the early releases and reported what did not work on their Jenkins, and to the Bubble Tea, Bubbles and Lip Gloss authors whose libraries this is built on.
+To everyone who tries jenktui and reports what does not work on their Jenkins, and to the Bubble Tea, Bubbles and Lip Gloss authors whose libraries this is built on.

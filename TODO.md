@@ -1,10 +1,23 @@
 # TODO
 
-Work left for jenktui v1, then known gaps and ideas for later. Tick items off as they land. Terminology is in [GLOSSARY.md](GLOSSARY.md).
+Work left for jenktui 1.0, then known gaps and ideas for later. Tick items off as they land. Terminology is in [GLOSSARY.md](GLOSSARY.md).
 
 ## Release status
 
-`v0.6.1` is the latest release. Unreleased on `main`: aligned columns in every table-like view, the Stage Graph with parallel branches (expand with `→`, collapse with `←`) and the Details fixes (nested stages, compact graph with `↑`/`↓ N more` hints); the Stage Graph's real-Jenkins checks are open below. `v0.6.1` was a patch (64-bit Run Monitor counters on 32-bit builds, and `q` quits from the test report; `v0.6.0` added `token_command` and the daily update check; `v0.5.0` added preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications). Each release has six archives plus `checksums.txt`; CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
+`v0.6.1` is the latest release. `1.0.0` is prepared on `main` and not yet tagged: it is the three unreleased features (aligned columns in every table-like view; the Stage Graph with parallel branches, expanded with `→` and collapsed with `←`; the Details fixes for nested stages and the compact graph with `↑`/`↓ N more` hints), the stability promise ([docs/STABILITY.md](docs/STABILITY.md), [ADR 0002](docs/adr/0002-stability-promise-for-1-0.md)) with compatibility tests, a `CHANGELOG.md`, release notes ([docs/release-notes-1.0.0.md](docs/release-notes-1.0.0.md)) and the full test suite on Windows CI. The Stage Graph's real-Jenkins checks below stay open: 1.0.0 ships with them open and says so in the README and the release notes. `v0.6.1` was a patch (64-bit Run Monitor counters on 32-bit builds, and `q` quits from the test report; `v0.6.0` added `token_command` and the daily update check; `v0.5.0` added preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications). Each release has six archives plus `checksums.txt`; CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
+
+### 1.0.0 release checklist
+
+Nothing here is done until it is ticked by whoever did it. The release itself is the owner's call (HANDOFF, "Releasing").
+
+- [ ] CI green on all three systems, including the full Windows run (`./...`; it ran two packages before, and no Windows run of the rest has happened yet).
+- [ ] The owner's Stage Graph checks (list under "Stage Graph" below), or the decision to ship with them open (the README and release notes say they are open).
+- [ ] Tag `v1.0.0` (`git tag -a v1.0.0 -m "jenktui v1.0.0"`, then push the tag); the release job builds the archives.
+- [ ] Attach the notes: `gh release edit v1.0.0 --notes-file docs/release-notes-1.0.0.md` once goreleaser has finished (its generated changelog is the fallback).
+- [ ] Homebrew formula updated to 1.0.0 by the release job; `brew upgrade jenktui` works.
+- [ ] Fix the places that name the current version: this section, HANDOFF "Released", the "unreleased" status lines of `docs/spec-aligned-columns.md` and `docs/spec-stage-graph.md`, and the date in `CHANGELOG.md` (the `1.0.0` heading, plus a new empty `Unreleased`).
+- [ ] Push the wiki (the Stability page is committed locally).
+- [ ] Publish the two articles.
 
 - [x] Push, and CI green on every commit pushed so far.
 - [x] Release setup: `jenktui --version`, `.goreleaser.yaml`, `.github/workflows/release.yml`; the first release ran successfully.
@@ -29,7 +42,7 @@ Done: the owner ran this whole checklist against their real Jenkins on 2026-11-2
 - A Collection with many jobs polls without noticeable lag (every job every 30 seconds, running jobs every 3).
 - Jobs that have never built show the unknown badge.
 
-## Known gaps in v1
+## Known gaps in 1.0
 
 - Run Monitor state lives only for the session; nothing survives a restart. That includes which jobs have their Stage Graph expanded.
 - Parallel branches need the Pipeline Graph View or the Blue Ocean plugin on the server; without either the Stage Graph is a flat list of stages (`wfapi` has no parallel information). Neither plugin's URLs and shapes are confirmed on a real Jenkins yet (the "Stage Graph" checks below).

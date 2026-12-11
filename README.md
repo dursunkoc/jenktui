@@ -254,6 +254,26 @@ Limits which branches of Multibranch Projects are shown when browsing or picking
 | Trigger summary (several jobs) | `↑`/`↓` pick a job, `PgUp`/`PgDn` scroll, `e` edit it (`Enter` on the last field applies, `Esc` cancels), `y`/`Enter` trigger, `n`/`Esc` back |
 | Run Monitor | `→`/`←` expand/collapse the Stage Graph of the job under the cursor (running, failed, unstable or aborted builds, marked `+`/`-`), `Enter` details (on a failed build the marker starts on the failed stage; `↑`/`↓` move between stages, `l` stage log (a failed build's log opens at its end), `L` full log (in the log: `/` find, `e`/`E` next/previous error, `w` wrap, `S` save, `y` copy line, `o` open build, `:` go to line), `t` test report (failed tests; `Enter` shows a test's stack trace)), `s` show/hide successful, `R` refresh now, `f` jump to the next failed job, `!` open the log of the last failure that notified, `X` abort the running build (or cancel the queued one) after a `y`/`n` question, `r` rerun the highlighted build with its parameters (list and details; a password is asked for again), `o` open the build in the browser (the job if it has no build yet), `y` copy its URL (list and details), `Esc` back (from details: back to the list) |
 
+## Status: 1.0
+
+jenktui 1.0 keeps what you depend on stable: the documented `config.toml` keys, the `collections.toml` and `presets.toml` formats, `token_command`, the command line and its exit codes, and the documented key bindings. Minor releases only add, and a file written by any 1.x release is read by every later one. Layout, wording, colours and glyphs may still change. The full promise is in [docs/STABILITY.md](docs/STABILITY.md); what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+
+**Platforms:** macOS, Linux and Windows, on amd64 and arm64 (release archives, Homebrew on macOS and Linux). CI runs the tests on all three systems; the Windows test run is new in 1.0.
+
+**Not yet verified:** the Stage Graph (stages drawn with parallel branches, expanded with `→`) has been tested only against a fake Jenkins, not a real one. The plugins' URLs and JSON shapes are open checks (see "Stage Graph" in [TODO.md](TODO.md)). Parallel branches need the Pipeline Graph View or the Blue Ocean plugin on the server; without either the graph is a flat list of stages.
+
+## Known limitations
+
+- The Run Monitor's state lives for the session only: nothing survives a restart, including which jobs have their Stage Graph expanded.
+- Notifications fire only while that Collection's Run Monitor is on screen. A monitor you left does not poll.
+- The console log keeps the last 10,000 lines (line numbers keep counting), has no horizontal scroll (`w` wraps), and has no `?` help panel because `?` can be typed into its find prompt.
+- `y` copies over OSC 52 when no clipboard tool is available; some terminals silently drop large OSC 52 payloads, so copying a huge line may report success and copy nothing.
+- A running build's stage or step log is refetched whole every 3 seconds.
+- A hand-edited `collections.toml` must use Jenkins' URL-encoded branch names in job keys (`app/feature%2Fx`).
+- The screenshots in this README are generated from invented data and do not update on their own.
+
+[TODO.md](TODO.md) has the full list and ideas for later.
+
 ## Scope
 
 **In:** job catalog, Collections as a tree of nested folders (create, edit, rename, move, copy, delete, reorder), triggering with parameters (common and per-job), a per-Collection Run Monitor with stages, logs, abort and rerun, Branch Filter.
@@ -265,6 +285,8 @@ Limits which branches of Multibranch Projects are shown when browsing or picking
 - [Wiki](https://github.com/dursunkoc/jenktui/wiki): getting started, configuration, filtering, keyboard reference, troubleshooting.
 - [GLOSSARY.md](GLOSSARY.md): the terms used in the app and the docs.
 - [docs/ui-contract.md](docs/ui-contract.md): UI conventions for contributors.
+- [docs/STABILITY.md](docs/STABILITY.md): what is stable from 1.0 and what is not.
+- [CHANGELOG.md](CHANGELOG.md): what changed in each release.
 - [docs/HANDOFF.md](docs/HANDOFF.md): architecture, settled decisions and Jenkins gotchas.
 
 ## Development
