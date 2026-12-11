@@ -1,0 +1,26 @@
+docs/adr/0002-stability-promise-for-1-0.md
+  s_aff76465bbdc8f::t_f23e1a2d335bed 1-25
+docs/STABILITY.md
+  s_aff76465bbdc8f::t_f23e1a2d335bed 1-31
+  s_aff76465bbdc8f::t_c6875bd102ae5e 32
+CHANGELOG.md
+  s_aff76465bbdc8f::t_d9408a4ba5c1cc 1-111
+docs/release-notes-1.0.0.md
+  s_aff76465bbdc8f::t_99e848ddb10b54 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f3f0b9faab5645686347327d132e62fb50109f3a",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
