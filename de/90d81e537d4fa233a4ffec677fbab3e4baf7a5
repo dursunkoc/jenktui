@@ -1,0 +1,29 @@
+internal/ui/collections/collections_test.go
+  s_aff76465bbdc8f::t_3c0b667306ad63 13,798-799,838
+  s_aff76465bbdc8f::t_a6349fc04231b6 787-797,800-831,834-837,839-854
+  s_aff76465bbdc8f::t_0b2cff1a6fbcf0 832-833
+internal/ui/collections/tree.go
+  s_aff76465bbdc8f::t_763f044a869ff9 1150,1153-1154
+  s_aff76465bbdc8f::t_b0fd6f1e82a339 64-81,978,1043-1044,1046,1051-1053,1061-1076,1078-1105,1108-1126,1142-1149,1152,1164-1165,1169,1171-1172,1174-1176,1178-1179
+  s_aff76465bbdc8f::t_c39ec03d6d44f1 1127-1141,1151,1155,1158,1160,1173
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_7618fa589a9c8d 174
+README.md
+  s_aff76465bbdc8f::t_7618fa589a9c8d 27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de90d81e537d4fa233a4ffec677fbab3e4baf7a5",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
