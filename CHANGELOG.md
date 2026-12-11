@@ -4,6 +4,9 @@ All notable changes to jenktui. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Changed
+- The upgrade hint for a Homebrew install is now `brew update && brew upgrade jenktui`: `brew upgrade` alone reads Homebrew's local copy of the tap, which is refreshed only about once a day, so it could miss a new release.
+
 ## [1.0.0] - 2026-12-11
 
 The first stable release. It adds no new file formats: files written by 0.6.1 load unchanged.

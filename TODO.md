@@ -14,7 +14,7 @@ Nothing here is done until it is ticked by whoever did it. The release itself is
 - [x] The owner's Stage Graph checks, or the decision to ship with them open: the owner shipped 1.0.0 with them open (the README and release notes say so); the checks stay open under "Stage Graph" below.
 - [x] Tag `v1.0.0` (`git tag -a v1.0.0 -m "jenktui v1.0.0"`, then push the tag); the release job builds the archives. Done: tagged on `4730b75`; the release job produced six archives plus `checksums.txt`; the macOS arm64 binary prints `jenktui v1.0.0 (commit 4730b75, built 2026-12-11)`.
 - [x] Attach the notes: `gh release edit v1.0.0 --notes-file docs/release-notes-1.0.0.md` once goreleaser has finished (its generated changelog is the fallback). Done.
-- [ ] Homebrew formula updated to 1.0.0 by the release job (checked: the tap says `version "1.0.0"`); still to try by hand: `brew upgrade jenktui`.
+- [x] Homebrew formula updated to 1.0.0 by the release job (checked: the tap says `version "1.0.0"`); and `brew upgrade jenktui` took the owner's Mac from `0.6.1` to `1.0.0` (after `brew update`; Homebrew refreshes its taps about once a day).
 - [x] Fix the places that name the current version: this section, HANDOFF "Released", the "unreleased" status lines of `docs/spec-aligned-columns.md` and `docs/spec-stage-graph.md`, and the date in `CHANGELOG.md` (the `1.0.0` heading, plus a new empty `Unreleased`).
 - [x] Push the wiki (the Stability page is committed locally). Done (`fd8d880`).
 - [ ] Publish the two articles.

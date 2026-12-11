@@ -161,7 +161,7 @@ func Hint(exe, goos string) string {
 	p := filepath.ToSlash(exe)
 	switch {
 	case strings.Contains(p, "/Cellar/") || strings.Contains(p, "/homebrew/") || strings.Contains(p, "/linuxbrew/"):
-		return "brew upgrade jenktui"
+		return "brew update && brew upgrade jenktui"
 	case strings.Contains(p, "/go/bin/"):
 		return "go install github.com/dursunkoc/jenktui@latest"
 	case goos == "windows":

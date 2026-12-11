@@ -45,9 +45,9 @@ func TestReleased(t *testing.T) {
 
 func TestHint(t *testing.T) {
 	for _, tc := range []struct{ exe, goos, want string }{
-		{"/opt/homebrew/Cellar/jenktui/0.5.0/bin/jenktui", "darwin", "brew upgrade jenktui"},
-		{"/usr/local/Cellar/jenktui/0.5.0/bin/jenktui", "darwin", "brew upgrade jenktui"},
-		{"/home/linuxbrew/.linuxbrew/Cellar/jenktui/0.5.0/bin/jenktui", "linux", "brew upgrade jenktui"},
+		{"/opt/homebrew/Cellar/jenktui/0.5.0/bin/jenktui", "darwin", "brew update && brew upgrade jenktui"},
+		{"/usr/local/Cellar/jenktui/0.5.0/bin/jenktui", "darwin", "brew update && brew upgrade jenktui"},
+		{"/home/linuxbrew/.linuxbrew/Cellar/jenktui/0.5.0/bin/jenktui", "linux", "brew update && brew upgrade jenktui"},
 		{"/home/me/go/bin/jenktui", "linux", "go install github.com/dursunkoc/jenktui@latest"},
 		{"/usr/local/bin/jenktui", "linux", "curl -fsSL https://raw.githubusercontent.com/dursunkoc/jenktui/main/install.sh | sh"},
 		{"/home/me/.local/bin/jenktui", "linux", "curl -fsSL https://raw.githubusercontent.com/dursunkoc/jenktui/main/install.sh | sh"},
