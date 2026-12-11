@@ -1,0 +1,26 @@
+internal/ui/widgets/list.go
+  s_aff76465bbdc8f::t_8aa87aec911cf6 467
+internal/ui/widgets/table_test.go
+  s_aff76465bbdc8f::t_2f4a5356072fb1 163-170,172-201
+  s_aff76465bbdc8f::t_3fe4a24eeae23d 171
+internal/ui/widgets/table.go
+  s_aff76465bbdc8f::t_3fe4a24eeae23d 40-41,74-80,104-105,108,121
+  s_aff76465bbdc8f::t_23952be97a9ece 66,88-89
+  s_aff76465bbdc8f::t_ce233271611ddd 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f62d79736ddf39ebf24aaf18ac9aeae1dc42b63a",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
