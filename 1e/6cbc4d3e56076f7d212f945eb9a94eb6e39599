@@ -1,0 +1,38 @@
+docs/spec-collections-tree.md
+  s_aff76465bbdc8f::t_18c3538f589392 3
+docs/spec-presets-usability.md
+  s_aff76465bbdc8f::t_18c3538f589392 3
+docs/spec-presets.md
+  s_aff76465bbdc8f::t_18c3538f589392 3
+docs/spec-stage-graph.md
+  s_aff76465bbdc8f::t_18c3538f589392 3,5
+docs/spec-remember-me.md
+  s_aff76465bbdc8f::t_18c3538f589392 3
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_0802f002dd4194 11,37,44-45
+GLOSSARY.md
+  s_aff76465bbdc8f::t_0802f002dd4194 36,45,49
+TODO.md
+  s_aff76465bbdc8f::t_0802f002dd4194 28
+  s_aff76465bbdc8f::t_8bbc4ec75d27df 7
+  s_aff76465bbdc8f::t_4a82c078184e93 34-35
+docs/spec-aligned-columns.md
+  s_aff76465bbdc8f::t_18c3538f589392 3
+  s_aff76465bbdc8f::t_ba4e6eb92ce3af 100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1e6cbc4d3e56076f7d212f945eb9a94eb6e39599",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
