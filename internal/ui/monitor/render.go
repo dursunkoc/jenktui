@@ -272,7 +272,7 @@ func (m *model) graphFor(i, budget int) ([]string, int) {
 	if st.phase != phRunning || len(st.stages) == 0 {
 		return nil, -1
 	}
-	o := graphOpts{Connectors: true, Now: m.deps.Now()}
+	o := graphOpts{Connectors: true, FoldBranches: true, Now: m.deps.Now()}
 	if m.w > 0 {
 		o.Width = max(m.w-4, 1)
 	}

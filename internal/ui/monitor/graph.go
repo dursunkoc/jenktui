@@ -16,7 +16,14 @@ type graphOpts struct {
 	Width      int       // columns the graph may use; 0 = no limit
 	Connectors bool      // draw the │ line between stages (dropped when space is short)
 	Now        time.Time // the running stage's elapsed time is Now minus its StartTime
+	// FoldBranches folds the finished successful branches of a stage with
+	// more than foldOver branches into one "✔ N more succeeded" line (the
+	// list does; the Details view draws every branch).
+	FoldBranches bool
 }
+
+// foldOver is the branch count above which a list folds finished branches.
+const foldOver = 6
 
 // graphLine is one line of a drawn Stage Graph.
 type graphLine struct {
@@ -54,15 +61,37 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 		st := m.stageStyle(s.Status)
 		name := st.Render(nodeGlyph(s.Status)+"─") + " " + m.stageName(s)
 		add(name, m.stageDur(s, o.Now), []int{i}, s.Status == jenkins.StageRunning)
-		last := lastDrawn(1, s.Children)
+		var drawn []int // branches to draw, in order; -1 is the fold line
+		folded := 0
 		for j, b := range s.Children {
-			if !drawnAt(1, b) {
-				continue
+			if drawnAt(1, b) {
+				drawn = append(drawn, j)
 			}
+		}
+		if o.FoldBranches && len(drawn) > foldOver {
+			var keep []int
+			for _, j := range drawn {
+				if s.Children[j].Status == jenkins.StageSuccess {
+					folded++
+					if folded == 1 {
+						keep = append(keep, -1)
+					}
+					continue
+				}
+				keep = append(keep, j)
+			}
+			drawn = keep
+		}
+		for n, j := range drawn {
 			tee, pipe := "├─ ", "│  "
-			if j == last {
+			if n == len(drawn)-1 {
 				tee, pipe = "└─ ", "   "
 			}
+			if j < 0 {
+				add(st.Render(tee)+m.stageStyle(jenkins.StageSuccess).Render(icon(jenkins.StageSuccess))+" "+m.th.MutedTxt.Render(fmt.Sprintf("%d more succeeded", folded)), "", nil, false)
+				continue
+			}
+			b := s.Children[j]
 			add(st.Render(tee)+m.branchName(b), m.stageDur(b, o.Now), []int{i, j}, b.Status == jenkins.StageRunning)
 			for k, c := range b.Children {
 				if drawnAt(2, c) {
@@ -92,16 +121,6 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 // levels down the graph (1 = a top-level stage, 2 = a branch): a stage's
 // Parallel children are its branches, a branch's other children its chain.
 func drawnAt(depth int, child jenkins.Stage) bool { return child.Parallel == (depth == 1) }
-
-// lastDrawn is the index of the last child drawn under a parent at depth.
-func lastDrawn(depth int, kids []jenkins.Stage) int {
-	for i := len(kids) - 1; i >= 0; i-- {
-		if drawnAt(depth, kids[i]) {
-			return i
-		}
-	}
-	return -1
-}
 
 // stageName is a stage's name, bold while it runs, with the paused text.
 func (m *model) stageName(s jenkins.Stage) string {
