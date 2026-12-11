@@ -1,0 +1,50 @@
+internal/ui/monitor/columns_test.go
+  s_aff76465bbdc8f::t_54777599a2c12b 1-89
+e2e_test.go
+  s_aff76465bbdc8f::t_54777599a2c12b 1391,1523,1534-1535,1956
+internal/ui/collections/dest.go
+  s_aff76465bbdc8f::t_54777599a2c12b 33
+README.md
+  s_aff76465bbdc8f::t_54777599a2c12b 24-25,213-214
+internal/ui/widgets/list_test.go
+  s_aff76465bbdc8f::t_54777599a2c12b 439-450
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_54777599a2c12b 87,144-145,178,180
+internal/ui/collections/collections_test.go
+  s_aff76465bbdc8f::t_54777599a2c12b 6,857-862
+  s_aff76465bbdc8f::t_12c32fb7fc9fc0 856
+  s_aff76465bbdc8f::t_5d3f6dc028f8db 863-864
+internal/ui/overview/overview_test.go
+  s_aff76465bbdc8f::t_54777599a2c12b 13,120,361-398
+  s_aff76465bbdc8f::t_04fdf3c6bb1be8 399
+internal/ui/palette/palette_test.go
+  s_aff76465bbdc8f::t_54777599a2c12b 274-313
+internal/ui/presets/presets.go
+  s_aff76465bbdc8f::t_54777599a2c12b 18,920,922,938-967,970-971,990-1001,1003-1007,1009-1010
+internal/ui/presets/tree_test.go
+  s_aff76465bbdc8f::t_54777599a2c12b 10,550-584
+internal/ui/overview/overview.go
+  s_aff76465bbdc8f::t_54777599a2c12b 21,365-366,368-369,371-372,374,386-400,402-408,410-421,423
+internal/ui/monitor/render.go
+  s_aff76465bbdc8f::t_54777599a2c12b 13,57,59,63,70,141-157,159,162,165,167,169-178,180-193,195
+internal/ui/palette/palette.go
+  s_aff76465bbdc8f::t_54777599a2c12b 166
+internal/ui/widgets/list.go
+  s_aff76465bbdc8f::t_54777599a2c12b 34-35,443,445,467,474,533-543,582,596
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f5454f4a9bfabb8267251b99a14071536b16ae6a",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
