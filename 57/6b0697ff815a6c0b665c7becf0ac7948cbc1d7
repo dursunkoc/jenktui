@@ -1,0 +1,25 @@
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_7948c288348d26 144
+docs/spec-stage-graph.md
+  s_aff76465bbdc8f::t_7948c288348d26 5-6,174-187
+TODO.md
+  s_aff76465bbdc8f::t_7948c288348d26 133-142
+screenshots_test.go
+  s_aff76465bbdc8f::t_8a878b0cd83e56 207
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "576b0697ff815a6c0b665c7becf0ac7948cbc1d7",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
