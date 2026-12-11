@@ -4,7 +4,7 @@ Work left for jenktui v1, then known gaps and ideas for later. Tick items off as
 
 ## Release status
 
-`v0.6.0` is the current release (`token_command` and the daily update check; `v0.5.0` added preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications) (six archives plus `checksums.txt`), CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
+`v0.6.1` is the current release (a patch: 64-bit Run Monitor counters on 32-bit builds, and `q` quits from the test report; `v0.6.0` added `token_command` and the daily update check; `v0.5.0` added preset usability and the Presets screen; `v0.4.0` added Parameter Presets; `v0.3.0` added the nested Collections tree, Remember me and terminal notifications) (six archives plus `checksums.txt`), CI is green, `install.sh` installs it, and the Homebrew tap holds a formula (a cask until `v0.1.2`). `v0.1.0` was tagged before the Homebrew config existed, so it has none.
 
 - [x] Push, and CI green on every commit pushed so far.
 - [x] Release setup: `jenktui --version`, `.goreleaser.yaml`, `.github/workflows/release.yml`; the first release ran successfully.
