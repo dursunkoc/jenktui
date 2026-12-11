@@ -356,6 +356,7 @@ func TestNavigationDetailsAndTruncation(t *testing.T) {
 	if !strings.Contains(ansi.Strip(v), "…") {
 		t.Fatal("expected ellipsis on narrow terminal")
 	}
+	m.Update(tea.WindowSizeMsg{Width: 90, Height: 14})
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if d := ansi.Strip(shown(m)); !m.details || !strings.Contains(d, "5s") || !strings.Contains(d, "Deploy-to-production") {
 		t.Fatalf("details:\n%s", d)
@@ -678,7 +679,7 @@ func TestStagesOnlyForRunningAndFailedDetails(t *testing.T) {
 	if c.stageN["b"] != 1 || len(m.runs[1].stages) != 1 {
 		t.Fatalf("details of failed row: %v %+v", c.stageN, m.runs[1].stages)
 	}
-	if d := ansi.Strip(shown(m)); !strings.Contains(d, "✘ Build") {
+	if d := ansi.Strip(shown(m)); !strings.Contains(d, "✘─ Build") {
 		t.Fatalf("details:\n%s", d)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -909,6 +910,7 @@ func TestTitleNamesParent(t *testing.T) {
 // In the details view the arrow keys move between stages, not jobs.
 func TestDetailsArrowsMoveStages(t *testing.T) {
 	m := &model{th: core.NewTheme(), details: true, cursor: 0}
+	m.deps.Now = time.Now
 	m.runs = []runState{{run: Run{Job: "a"}, phase: phFinished, result: "FAILURE", stages: []jenkins.Stage{
 		{Name: "Build", Status: jenkins.StageSuccess},
 		{Name: "Test", Status: jenkins.StageFailed, Children: []jenkins.Stage{{Name: "unit", Status: jenkins.StageFailed}}},
@@ -920,7 +922,7 @@ func TestDetailsArrowsMoveStages(t *testing.T) {
 	if m.cursor != 0 || m.stageCur != 2 {
 		t.Fatalf("job cursor %d, stage cursor %d", m.cursor, m.stageCur)
 	}
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "▸     ✘ unit") {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "▸ └─ ✘ unit") {
 		t.Fatalf("marker missing:\n%s", v)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyUp})

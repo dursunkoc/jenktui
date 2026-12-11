@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -409,19 +410,6 @@ func icon(s jenkins.StageStatus) string {
 	return "?"
 }
 
-// stageText renders one stage for the Details view: its icon and name,
-// highlighted while it runs or after it failed.
-func (m *model) stageText(s jenkins.Stage) string {
-	t := icon(s.Status) + " " + s.Name
-	switch s.Status {
-	case jenkins.StageRunning:
-		return lipgloss.NewStyle().Bold(true).Foreground(m.th.Running).Render(t)
-	case jenkins.StageFailed:
-		return lipgloss.NewStyle().Foreground(m.th.Fail).Render(t)
-	}
-	return t
-}
-
 func (m *model) detailView() string {
 	st := m.runs[m.selected()]
 	head := []string{m.fit(m.badge(st) + "  " + m.jobName(st.run.Job) + numSuffix(st))}
@@ -432,18 +420,17 @@ func (m *model) detailView() string {
 		head = append(head, m.fit(l))
 	}
 	head = append(head, "")
+	first, curLine := len(head), 0
 	switch {
 	case len(st.stages) > 0:
-		var rows [][]string
-		for _, s := range st.stages {
-			rows = append(rows, m.stageCells(s, ""))
-			for _, c := range s.Children {
-				rows = append(rows, m.stageCells(c, "    "))
+		o := graphOpts{Connectors: true, Now: m.deps.Now(), Width: max(m.availW()-2, 1)}
+		paths := stagePaths(st.stages)
+		for _, l := range m.stageGraph(st.stages, o) {
+			cur := l.Path != nil && m.stageCur < len(paths) && slices.Equal(l.Path, paths[m.stageCur])
+			if cur {
+				curLine = len(head) - first
 			}
-		}
-		w := stageTable.Widths(rows, m.availW()-2)
-		for n, r := range rows {
-			head = append(head, m.fit(m.detailLine(r, w, n == m.stageCur)))
+			head = append(head, m.fit(m.detailLine(l.Text, cur)))
 		}
 	case st.noStages:
 		head = append(head, m.th.MutedTxt.Render("No pipeline stages for this job."))
@@ -454,11 +441,11 @@ func (m *model) detailView() string {
 	}
 	if m.h > 0 && len(head) > m.h {
 		// Keep the highlighted stage on screen: drop lines after the header.
-		top := len(head) - m.stageLines()
+		top := first
 		if top < 0 {
 			top = 0
 		}
-		off := max(top+m.stageCur-(m.h-top-1), top)
+		off := max(top+curLine-(m.h-top-1), top)
 		off = min(off, len(head)-1)
 		if off > top {
 			head = append(append([]string{}, head[:top]...), head[off:]...)
@@ -475,27 +462,14 @@ func numSuffix(st runState) string {
 	return ""
 }
 
-// stageTable lays out the details view's stages: the stage (with a child's
-// indent inside the cell) and its right-aligned duration.
-var stageTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
-	{Min: 10, Shrink: 1},
-	{Align: widgets.Right},
-}}
-
-func (m *model) stageCells(s jenkins.Stage, indent string) []string {
-	d := ""
-	if s.Duration > 0 {
-		d = m.th.MutedTxt.Render(fmtDur(s.Duration))
-	}
-	return []string{indent + m.stageText(jenkins.Stage{Name: s.Name, Status: s.Status}), d}
-}
-
-func (m *model) detailLine(cells []string, w []int, cur bool) string {
+// detailLine is one Stage Graph line of the Details view, with the stage
+// marker in front of the highlighted row.
+func (m *model) detailLine(text string, cur bool) string {
 	lead := "  "
 	if cur {
 		lead = m.th.Selected.Render("▸ ")
 	}
-	return lead + stageTable.Row(cells, w)
+	return lead + text
 }
 
 // jobName is how job is shown: from SetNames when known, otherwise relative

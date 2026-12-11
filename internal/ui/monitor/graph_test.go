@@ -240,3 +240,78 @@ func TestStageSummaryNote(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func detailsGraphModel() *model {
+	m := &model{th: core.NewTheme(), details: true, cursor: 0, w: 80, h: 30}
+	m.deps.Now = time.Now
+	m.runs = []runState{{run: Run{Job: "a"}, phase: phFinished, result: "FAILURE", stages: []jenkins.Stage{
+		{Name: "Build", Status: jenkins.StageSuccess, Duration: 5 * time.Second},
+		{Name: "Test", Status: jenkins.StageFailed, Duration: 70 * time.Second, Children: []jenkins.Stage{
+			{Name: "unit", Status: jenkins.StageSuccess, Duration: 20 * time.Second},
+			{Name: "it", Status: jenkins.StageFailed, Duration: 50 * time.Second},
+		}},
+		{Name: "Deploy", Status: jenkins.StageNotExecuted},
+	}}}
+	return m
+}
+
+func TestDetailsStageCursorSkipsConnectors(t *testing.T) {
+	m := detailsGraphModel()
+	m.stageCur = 0
+	want := []string{"Build", "Test", "unit", "it", "Deploy"}
+	for n, name := range want {
+		m.stageCur = n
+		var marked []string
+		for _, l := range strings.Split(ansi.Strip(m.detailView()), "\n") {
+			if strings.HasPrefix(l, "▸ ") {
+				marked = append(marked, l)
+			}
+		}
+		if len(marked) != 1 || !strings.Contains(marked[0], name) {
+			t.Fatalf("cursor %d: marked %q, want %s", n, marked, name)
+		}
+	}
+	if got := len(stagePaths(m.runs[0].stages)); got != 5 {
+		t.Fatalf("selectable rows %d, want 5 (connectors excluded)", got)
+	}
+}
+
+func TestDetailsGraphDurationsAlignWithoutFolding(t *testing.T) {
+	m := detailsGraphModel()
+	kids := make([]jenkins.Stage, 9)
+	for i := range kids {
+		kids[i] = jenkins.Stage{Name: "b" + string(rune('a'+i)), Status: jenkins.StageSuccess, Duration: time.Duration(i+1) * time.Second}
+	}
+	m.runs[0].stages[1].Children = kids
+	v := ansi.Strip(m.detailView())
+	if strings.Contains(v, "more succeeded") {
+		t.Fatalf("details must not fold branches:\n%s", v)
+	}
+	ends := map[int]bool{}
+	for _, l := range strings.Split(v, "\n") {
+		if strings.HasSuffix(l, "s") && strings.Contains(l, "─ ") || strings.Contains(l, "✔ b") {
+			ends[lipgloss.Width(l)] = true
+		}
+	}
+	if len(ends) != 1 {
+		t.Fatalf("durations end at different columns %v:\n%s", ends, v)
+	}
+	for _, n := range []string{"ba", "bi"} {
+		if !strings.Contains(v, "✔ "+n) {
+			t.Fatalf("branch %s missing:\n%s", n, v)
+		}
+	}
+}
+
+func TestStageAtResolvesBranchAndStage(t *testing.T) {
+	m := detailsGraphModel()
+	st := m.runs[0]
+	m.stageCur = 3 // branch "it" of Test
+	if what, nodes := m.stageAt(st); !strings.Contains(what, "it") || len(nodes) != 1 {
+		t.Fatalf("%q %v", what, nodes)
+	}
+	m.stageCur = 4
+	if what, _ := m.stageAt(st); what != "stage Deploy" {
+		t.Fatalf("%q", what)
+	}
+}

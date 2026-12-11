@@ -132,27 +132,28 @@ func (m *model) openLog(stage bool) tea.Cmd {
 // stageAt resolves the highlighted details line to the nodes that hold its
 // output: a stage is the concatenation of its steps, a step is itself.
 func (m *model) stageAt(st runState) (string, []logNode) {
-	n := 0
-	for _, s := range st.stages {
-		if n == m.stageCur {
-			if len(s.Children) == 0 {
-				return "stage " + s.Name, []logNode{{s.ID, s.Name, true}}
-			}
-			var nodes []logNode
-			for _, c := range s.Children {
-				nodes = append(nodes, logNode{id: c.ID, name: c.Name})
-			}
-			return "stage " + s.Name, nodes
-		}
-		n++
-		for _, c := range s.Children {
-			if n == m.stageCur {
-				return "step " + c.Name + " (" + s.Name + ")", []logNode{{id: c.ID, name: c.Name}}
-			}
-			n++
-		}
+	paths := stagePaths(st.stages)
+	if m.stageCur < 0 || m.stageCur >= len(paths) {
+		return "", nil
 	}
-	return "", nil
+	p := paths[m.stageCur]
+	s := st.stages[p[0]]
+	switch len(p) {
+	case 1:
+		if len(s.Children) == 0 {
+			return "stage " + s.Name, []logNode{{s.ID, s.Name, true}}
+		}
+		var nodes []logNode
+		for _, c := range s.Children {
+			nodes = append(nodes, logNode{id: c.ID, name: c.Name})
+		}
+		return "stage " + s.Name, nodes
+	case 2:
+		c := s.Children[p[1]]
+		return "step " + c.Name + " (" + s.Name + ")", []logNode{{id: c.ID, name: c.Name}}
+	}
+	c := s.Children[p[1]].Children[p[2]]
+	return "step " + c.Name + " (" + s.Name + ")", []logNode{{id: c.ID, name: c.Name}}
 }
 
 func (m *model) closeLog() {

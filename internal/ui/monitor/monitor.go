@@ -653,18 +653,31 @@ func (m *model) pause() {
 	m.load.StopNow()
 }
 
-// stageLines is the number of lines the details view lists for the selected
-// row: each stage plus its parallel children.
+// stagePaths lists the selectable rows of the Stage Graph in drawing order:
+// each stage, then its branches, each followed by its chain. Connector lines
+// are not rows. The stage cursor indexes this list.
+func stagePaths(stages []jenkins.Stage) [][]int {
+	var out [][]int
+	for i, s := range stages {
+		out = append(out, []int{i})
+		for j, b := range s.Children {
+			out = append(out, []int{i, j})
+			for k := range b.Children {
+				out = append(out, []int{i, j, k})
+			}
+		}
+	}
+	return out
+}
+
+// stageLines is the number of selectable rows the details view lists for the
+// selected row.
 func (m *model) stageLines() int {
 	i := m.selected()
 	if i < 0 {
 		return 0
 	}
-	n := 0
-	for _, s := range m.runs[i].stages {
-		n += 1 + len(s.Children)
-	}
-	return n
+	return len(stagePaths(m.runs[i].stages))
 }
 
 // detailStages fetches the stages of a finished, non-success row whose details
