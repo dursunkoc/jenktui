@@ -10,6 +10,7 @@ import (
 
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
+	"github.com/dursunkoc/jenktui/internal/ui/widgets"
 )
 
 // View is the body; an open confirm prompt takes its last line.
@@ -53,19 +54,21 @@ func (m *model) body() string {
 		return m.detailView()
 	}
 	var blocks [][]string
+	cells := m.allCells()
+	cw := m.widthsOf(cells)
 	for vi, i := range vis {
-		blocks = append(blocks, m.block(vi, i))
+		blocks = append(blocks, m.blockAt(vi, i, cells[i], cw))
 	}
 	// Window the blocks so the cursor stays visible (one line is the blank
 	// line under the title; the status line is the Subtitle).
-	avail := m.h - 1
+	avail := m.h - 2
 	start := 0
 	if m.h > 0 {
 		for start < m.cursor && lines(blocks[start:m.cursor+1]) > avail {
 			start++
 		}
 	}
-	out := []string{""}
+	out := []string{"", m.fit("  " + m.th.MutedTxt.Render(runTable.Header(cw)))}
 	for _, b := range blocks[start:] {
 		out = append(out, b...)
 	}
@@ -129,6 +132,14 @@ func lines(bs [][]string) (n int) {
 	return
 }
 
+// availW is the screen width for table layout; unknown (0) means no limit.
+func (m *model) availW() int {
+	if m.w <= 0 {
+		return 1 << 20
+	}
+	return m.w
+}
+
 func (m *model) fit(s string) string {
 	if m.w <= 0 {
 		return s
@@ -136,29 +147,73 @@ func (m *model) fit(s string) string {
 	return ansi.Truncate(s, m.w, "…")
 }
 
+// runTable lays out the run rows: Status, Pipeline, Build, Duration, Age,
+// History, Note. When the row does not fit, the note is cut down to 8 columns
+// (below that it is hidden), then the history is hidden, then the Pipeline
+// shrinks to 12.
+var runTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
+	{Title: "Status"},
+	{Title: "Pipeline", Min: 12, Shrink: 3},
+	{Title: "Build", Align: widgets.Right},
+	{Title: "Duration", Align: widgets.Right},
+	{Title: "Age", Align: widgets.Right},
+	{Title: "History", Hide: true, Shrink: 2},
+	{Title: "Note", Hide: true, Min: 8, Shrink: 1},
+}}
+
+// cells are the table cells of one run, styled; empty ones stay blank.
+func (m *model) cells(st runState) []string {
+	c := make([]string, 7)
+	c[0], c[1] = m.badge(st), m.jobName(st.run.Job)
+	if st.num > 0 {
+		c[2] = fmt.Sprintf("#%d", st.num)
+	}
+	if d, ok := m.elapsed(st); ok {
+		c[3] = m.th.MutedTxt.Render(m.durText(st, d))
+	}
+	if t := m.ageText(st); t != "" {
+		c[4] = m.th.MutedTxt.Render(t)
+	}
+	c[5] = m.dots(st)
+	if t := m.note(st); t != "" {
+		c[6] = m.th.MutedTxt.Render(t)
+	}
+	return c
+}
+
+// allCells are the cells of every run, computed once per render.
+func (m *model) allCells() [][]string {
+	rows := make([][]string, len(m.runs))
+	for i, st := range m.runs {
+		rows[i] = m.cells(st)
+	}
+	return rows
+}
+
+// widthsOf sizes the columns over every run (not only the visible ones).
+func (m *model) widthsOf(rows [][]string) []int {
+	avail := 1 << 20
+	if m.w > 0 {
+		avail = m.w - 2
+	}
+	return runTable.Widths(rows, avail)
+}
+
+func (m *model) colWidths() []int { return m.widthsOf(m.allCells()) }
+
+// block is run i drawn on its own (the widths come from all runs).
 func (m *model) block(vi, i int) []string {
+	cells := m.allCells()
+	return m.blockAt(vi, i, cells[i], m.widthsOf(cells))
+}
+
+func (m *model) blockAt(vi, i int, cells []string, w []int) []string {
 	st := m.runs[i]
 	cur := "  "
 	if vi == m.cursor {
 		cur = m.th.Selected.Render("▸ ")
 	}
-	parts := []string{m.badge(st), m.jobName(st.run.Job)}
-	if st.num > 0 {
-		parts = append(parts, fmt.Sprintf("#%d", st.num))
-	}
-	if d, ok := m.elapsed(st); ok {
-		parts = append(parts, m.th.MutedTxt.Render(m.durText(st, d)))
-	}
-	if t := m.ageText(st); t != "" {
-		parts = append(parts, m.th.MutedTxt.Render(t))
-	}
-	if t := m.note(st); t != "" {
-		parts = append(parts, m.th.MutedTxt.Render(t))
-	}
-	if d := m.dots(st); d != "" {
-		parts = append(parts, d)
-	}
-	out := []string{m.fit(cur + strings.Join(parts, "  "))}
+	out := []string{m.fit(cur + runTable.Row(cells, w))}
 	if row := m.stageRow(st.stages); row != "" && st.phase == phRunning {
 		out = append(out, m.fit("    "+row))
 	}
@@ -324,14 +379,16 @@ func (m *model) detailView() string {
 	head = append(head, "")
 	switch {
 	case len(st.stages) > 0:
-		n := 0
+		var rows [][]string
 		for _, s := range st.stages {
-			head = append(head, m.fit(m.detailLine(s, "", n == m.stageCur)))
-			n++
+			rows = append(rows, m.stageCells(s, ""))
 			for _, c := range s.Children {
-				head = append(head, m.fit(m.detailLine(c, "    ", n == m.stageCur)))
-				n++
+				rows = append(rows, m.stageCells(c, "    "))
 			}
+		}
+		w := stageTable.Widths(rows, m.availW()-2)
+		for n, r := range rows {
+			head = append(head, m.fit(m.detailLine(r, w, n == m.stageCur)))
 		}
 	case st.noStages:
 		head = append(head, m.th.MutedTxt.Render("No pipeline stages for this job."))
@@ -363,16 +420,27 @@ func numSuffix(st runState) string {
 	return ""
 }
 
-func (m *model) detailLine(s jenkins.Stage, indent string, cur bool) string {
+// stageTable lays out the details view's stages: the stage (with a child's
+// indent inside the cell) and its right-aligned duration.
+var stageTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
+	{Min: 10, Shrink: 1},
+	{Align: widgets.Right},
+}}
+
+func (m *model) stageCells(s jenkins.Stage, indent string) []string {
 	d := ""
 	if s.Duration > 0 {
-		d = "  " + m.th.MutedTxt.Render(fmtDur(s.Duration))
+		d = m.th.MutedTxt.Render(fmtDur(s.Duration))
 	}
+	return []string{indent + m.stageText(jenkins.Stage{Name: s.Name, Status: s.Status}), d}
+}
+
+func (m *model) detailLine(cells []string, w []int, cur bool) string {
 	lead := "  "
 	if cur {
 		lead = m.th.Selected.Render("▸ ")
 	}
-	return lead + indent + m.stageText(jenkins.Stage{Name: s.Name, Status: s.Status}) + d
+	return lead + stageTable.Row(cells, w)
 }
 
 // jobName is how job is shown: from SetNames when known, otherwise relative

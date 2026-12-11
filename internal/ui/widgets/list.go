@@ -3,7 +3,6 @@ package widgets
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/cursor"
@@ -11,7 +10,6 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
 )
 
@@ -33,6 +31,8 @@ type Options struct {
 	// NoSelect hides the checkbox column and ignores space, a and n: the list
 	// is for picking one row (the jump palette), not several.
 	NoSelect bool
+	// NameTitle is the title over the name column; "Pipeline" when empty.
+	NameTitle string
 }
 
 var (
@@ -440,8 +440,9 @@ func (l *List) View() string {
 		return b.String()
 	}
 	end := min(l.offset+l.rows(), len(v))
-	nameW, branchW, branchCol := l.columns()
-	b.WriteString("\n\n" + l.header(nameW, branchW, branchCol))
+	lt := l.table()
+	w, branchCol := l.widths()
+	b.WriteString("\n\n" + strings.Repeat(" ", l.leadW()) + l.theme.MutedTxt.Render(lt.Header(w)))
 	for r := l.offset; r < end; r++ {
 		it := l.items[v[r]]
 		box := "[ ]"
@@ -456,14 +457,23 @@ func (l *List) View() string {
 			lead = ""
 		}
 		// Columns: box, name, branch (only when some row has one), badge.
-		name := cell(nameOf(it), nameW)
-		line := lead + name
+		// The badge is drawn after the styled text, so the table lays out
+		// the first two columns and the text is padded up to the badge.
+		rw := []int{w[0], 0}
+		pad := w[0] // the width the text is padded to
 		switch {
 		case branchCol && hasBadge(it):
-			line += colGap + cell(it.Branch, branchW)
+			rw[1] = w[1]
+			pad = lt.Total(rw)
 		case branchCol && it.Branch != "":
-			line += colGap + it.Branch // nothing after it: no need to cut or pad
+			// nothing after it: no need to cut or pad
+			rw[1] = max(w[1], lipgloss.Width(it.Branch))
+			pad = 0
 		}
+		name := Cell(nameOf(it), w[0], Left)
+		text := lt.Row([]string{nameOf(it), it.Branch}, rw)
+		text += strings.Repeat(" ", max(pad-lipgloss.Width(text), 0))
+		line := lead + text
 		// Style the text once, so nested ANSI resets cannot cut a highlight short.
 		style := lipgloss.NewStyle()
 		switch {
@@ -510,6 +520,28 @@ func (l *List) View() string {
 // colGap separates the columns of a row.
 const colGap = "  "
 
+// Column titles, shown muted on the row under the filter row.
+const (
+	headName   = "Pipeline"
+	headBranch = "Branch"
+	headStatus = "Status"
+)
+
+// listTable lays out the name, branch and status columns. When a row would
+// be wider than the list the name column shrinks first, then the branch
+// column; the status column never does.
+func (l *List) table() Table {
+	name := l.opts.NameTitle
+	if name == "" {
+		name = headName
+	}
+	return Table{Gap: colGap, Columns: []Column{
+		{Title: name, Min: minNameW, Shrink: 1},
+		{Title: headBranch, Min: minBranchW, Shrink: 2},
+		{Title: headStatus},
+	}}
+}
+
 // folderSep replaces "/" between the folders of a name in the name column:
 // "team/api/build" is shown as "team › api › build".
 const folderSep = " › "
@@ -533,13 +565,6 @@ func labelOf(it Item) string {
 
 func hasBadge(it Item) bool { return it.Missing || it.ShowBadge }
 
-// Column titles, shown muted on the row under the filter row.
-const (
-	headName   = "Pipeline"
-	headBranch = "Branch"
-	headStatus = "Status"
-)
-
 // leadW is the width of the gutter and the checkbox column.
 func (l *List) leadW() int {
 	if l.opts.NoSelect {
@@ -548,65 +573,30 @@ func (l *List) leadW() int {
 	return 6
 }
 
-// header is the column titles, each over its column (the gutter and the
-// box take the first 6 columns).
-func (l *List) header(nameW, branchW int, branchCol bool) string {
-	h := strings.Repeat(" ", l.leadW()) + cell(headName, nameW)
-	if branchCol {
-		h += colGap + cell(headBranch, branchW)
-	}
-	if slices.ContainsFunc(l.items, hasBadge) {
-		h += colGap + headStatus
-	}
-	return l.theme.MutedTxt.Render(strings.TrimRight(h, " "))
-}
-
-// columns returns the widths of the name and branch columns, and whether
-// there is a branch column at all (some item has a Branch). Widths fit the
-// longest of all items, not only the visible ones, so columns do not move
-// while scrolling or filtering. A branch with no badge after it (such as a
-// placeholder's "(no branches)") does not widen its column. When a row would
-// be wider than the list the name column shrinks first, then the branch
-// column; the badge column never does.
-func (l *List) columns() (nameW, branchW int, branchCol bool) {
-	badgeW := 0
-	for _, it := range l.items {
-		nameW = max(nameW, lipgloss.Width(nameOf(it)))
+// widths returns the widths of the name, branch and status columns, and
+// whether there is a branch column at all (some item has a Branch). Widths
+// fit the longest of all items, not only the visible ones, so columns do not
+// move while scrolling or filtering. A branch with no badge after it (such
+// as a placeholder's "(no branches)") does not widen its column.
+func (l *List) widths() (w []int, branchCol bool) {
+	lt := l.table()
+	rows := make([][]string, len(l.items))
+	for i, it := range l.items {
 		branchCol = branchCol || it.Branch != ""
-		if !hasBadge(it) {
-			continue
+		row := []string{nameOf(it), "", ""}
+		if hasBadge(it) {
+			st := it.Badge
+			if it.Missing {
+				st = core.StatusMissing
+			}
+			row[1], row[2] = it.Branch, l.theme.Badge(st)
 		}
-		branchW = max(branchW, lipgloss.Width(it.Branch))
-		st := it.Badge
-		if it.Missing {
-			st = core.StatusMissing
-		}
-		badgeW = max(badgeW, lipgloss.Width(l.theme.Badge(st)))
+		rows[i] = row
 	}
-	fixed := l.leadW() // gutter, box and its space
-	if badgeW > 0 {
-		fixed += len(colGap) + max(badgeW, len(headStatus))
+	w = lt.Widths(rows, l.w-l.leadW())
+	if branchCol && w[1] == 0 {
+		// only badge-less rows have a branch: the column still exists
+		w[1] = len(headBranch)
 	}
-	if branchCol {
-		fixed += len(colGap)
-	}
-	// Columns are at least as wide as their titles.
-	nameW = max(nameW, len(headName))
-	if branchCol {
-		branchW = max(branchW, len(headBranch))
-	}
-	avail := l.w - fixed
-	if nameW+branchW > avail {
-		nameW = max(avail-branchW, min(nameW, minNameW))
-	}
-	if nameW+branchW > avail && branchW > 0 {
-		branchW = max(avail-nameW, min(branchW, minBranchW))
-	}
-	return nameW, branchW, branchCol
-}
-
-// cell is s cut with "…" or padded with spaces to exactly w columns.
-func cell(s string, w int) string {
-	s = ansi.Truncate(s, w, "…")
-	return s + strings.Repeat(" ", max(w-lipgloss.Width(s), 0))
+	return w, branchCol
 }

@@ -3,6 +3,7 @@ package collections
 import (
 	"context"
 	"errors"
+	"github.com/charmbracelet/x/ansi"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -10,10 +11,12 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/dursunkoc/jenktui/internal/config"
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/ui/catalog"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
+	"github.com/muesli/termenv"
 )
 
 type fakeLister struct{ cat jenkins.Catalog }
@@ -781,5 +784,105 @@ func TestBreadcrumbCollapsesMiddle(t *testing.T) {
 	}
 	if got := Breadcrumb(names[:2], 1); got != "one › two" {
 		t.Fatal(got)
+	}
+}
+
+// colStart is the screen column at which the first occurrence of word starts
+// on line, or -1.
+func colStart(line, word string) int {
+	i := strings.Index(line, word)
+	if i < 0 {
+		return -1
+	}
+	return lipgloss.Width(line[:i])
+}
+
+var folderSummary = regexp.MustCompile(`\\d+ (folders?|jobs?)\\b`)
+
+func alignedCat() (jenkins.Catalog, []config.Collection) {
+	cat := jenkins.Catalog{Jobs: []jenkins.Job{
+		job("a", "blue"), job("日本語のとても長い名前", "red"), job("short", "blue"),
+		{FullName: "app/main", Multibranch: "app", Branch: "main", Color: "blue"},
+		{FullName: "deep", Color: "blue"},
+	}}
+	cols := []config.Collection{{Name: "top", Jobs: []string{"a", "gone"}, Folders: []config.Collection{
+		{Name: "l1", Jobs: []string{"short"}, Folders: []config.Collection{
+			{Name: "l2", Jobs: []string{"日本語のとても長い名前"}, Folders: []config.Collection{
+				{Name: "l3", Jobs: []string{"deep", "app/main"}}}}}}}}}
+	return cat, cols
+}
+
+func TestTreeColumnsAlignAtEveryDepthAndStayWhenFoldersOpen(t *testing.T) {
+	cat, cols := alignedCat()
+	r := newRig(t, cat, cols...)
+	var scr core.Screen = tree(t, r)
+	cols3 := func() (branch, status int) {
+		lines := strings.Split(shown(scr), "\n")
+		branch, status = -1, -1
+		for _, l := range lines {
+			if strings.Contains(l, "Name") && strings.Contains(l, "Status") {
+				branch, status = colStart(l, "Branch"), colStart(l, "Status")
+				if colStart(l, "Name") != 6 {
+					t.Fatalf("Name title at %d: %q", colStart(l, "Name"), l)
+				}
+			}
+		}
+		if branch < 0 {
+			t.Fatalf("no titles:\n%s", shown(scr))
+		}
+		for _, l := range lines {
+			if c := colStart(l, "●"); c >= 0 && c != status {
+				t.Fatalf("badge at %d, Status title at %d: %q", c, status, l)
+			}
+			if c := colStart(l, "main"); c >= 0 && c != branch {
+				t.Fatalf("branch at %d, title at %d: %q", c, branch, l)
+			}
+			if m := folderSummary.FindStringIndex(l); m != nil && lipgloss.Width(l[:m[0]]) != branch {
+				t.Fatalf("folder summary off the Branch column: %q", l)
+			}
+		}
+		return branch, status
+	}
+	b0, s0 := cols3()
+	scr, _ = send(scr, "right", "right", "right", "right") // open top, l1, l2, l3
+	if b, s := cols3(); b != b0 || s != s0 {
+		t.Fatalf("columns moved on open: %d,%d -> %d,%d\n%s", b0, s0, b, s, shown(scr))
+	}
+	scr, _ = send(scr, "/")
+	scr = typeText(scr, "short")
+	if b, s := cols3(); b != b0 || s != s0 {
+		t.Fatalf("columns moved on filter: %d,%d -> %d,%d", b0, s0, b, s)
+	}
+}
+
+// The destination list's first column is titled Folder.
+func TestDestinationListTitleIsFolder(t *testing.T) {
+	r := newRig(t, jenkins.Catalog{}, config.Collection{Name: "A"})
+	s := newDest(&env{deps: r.deps, theme: core.NewTheme()}, "Move to", true, nil, func(string) error { return nil })
+	if v := ansi.Strip(s.View()); !strings.Contains(v, "Folder") || strings.Contains(v, "Pipeline") {
+		t.Fatalf("view:\n%s", v)
+	}
+}
+
+func TestFolderSeparatorIsMutedOnSelectedAndMissingRows(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+	r := newRig(t, nestedCat())
+	s := tree(t, r)
+	sep := s.theme.MutedTxt.Render(folderSep)
+	selected := trow{key: "k", name: "app" + folderSep + "main"}
+	s.selected["k"] = true
+	missing := trow{key: "m", name: "app" + folderSep + "main", missing: true}
+	plain := trow{key: "p", name: "app" + folderSep + "main"}
+	w := treeTable.Widths([][]string{{nameCell(plain), ""}}, 80)
+	for name, row := range map[string]trow{"selected": selected, "missing": missing, "plain": plain} {
+		if got := s.renderRow(row, false, w); !strings.Contains(got, sep) {
+			t.Errorf("%s row: separator not muted: %q", name, got)
+		}
+	}
+	// the cursor row stays reverse video as a whole
+	if got := s.renderRow(plain, true, w); strings.Contains(got, sep) {
+		t.Errorf("cursor row should be one reverse-video run: %q", got)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/dursunkoc/jenktui/internal/jenkins"
+	"github.com/dursunkoc/jenktui/internal/ui/widgets"
 )
 
 // historian and contexter are optional Client capabilities; a Client without
@@ -208,9 +209,9 @@ func (m *model) contextLines(st runState) []string {
 			out = append(out, m.th.MutedTxt.Render(t))
 		}
 	}
+	var rows [][]string
 	for i, c := range bc.Changes {
 		if i == maxCommits {
-			out = append(out, m.th.MutedTxt.Render(fmt.Sprintf("… and %d more commits", len(bc.Changes)-maxCommits)))
 			break
 		}
 		msg, _, _ := strings.Cut(strings.TrimSpace(c.Message), "\n")
@@ -218,8 +219,21 @@ func (m *model) contextLines(st runState) []string {
 		if len(id) > 7 {
 			id = id[:7]
 		}
-		line := strings.TrimSpace(fmt.Sprintf("%s %s: %s", id, c.Author, msg))
-		out = append(out, m.th.MutedTxt.Render(line))
+		rows = append(rows, []string{id, c.Author, msg})
+	}
+	w := commitTable.Widths(rows, m.availW())
+	for _, r := range rows {
+		out = append(out, m.th.MutedTxt.Render(commitTable.Row(r, w)))
+	}
+	if n := len(bc.Changes) - maxCommits; n > 0 {
+		out = append(out, m.th.MutedTxt.Render(fmt.Sprintf("… and %d more commits", n)))
 	}
 	return out
 }
+
+// commitTable lays out the commits: SHA, author (at most 20 columns), message.
+var commitTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
+	{},
+	{Max: 20, Shrink: 2, Min: 8},
+	{Shrink: 1, Min: 10},
+}}

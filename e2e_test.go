@@ -607,15 +607,16 @@ func TestCollectionsLifecycle(t *testing.T) {
 	}
 }
 
-// The Collections tree starts one blank line under the title.
+// The Collections tree starts one blank line under the title, and a titled
+// header row sits between the filter row and the rows.
 func TestCollectionsListBlankLineUnderTitle(t *testing.T) {
 	f := newFixture(t)
 	h := newApp(t, f, withCollections(collectionsTOML("Ops", "team/web/test", "team/api/build")))
 	h.loginOK()
 	h.openCollections()
 	rows := strings.Split(h.screenText(), "\n")
-	if !strings.HasPrefix(rows[0], "Collections") || rows[1] != "" || rows[2] != "press / to filter" || !strings.HasPrefix(rows[4], "> [ ] ▸ Ops") {
-		t.Fatalf("collections rows:\n%s", strings.Join(rows[:6], "\n"))
+	if !strings.HasPrefix(rows[0], "Collections") || rows[1] != "" || rows[2] != "press / to filter" || !strings.HasPrefix(strings.TrimSpace(rows[4]), "Name") || !strings.HasPrefix(rows[5], "> [ ] ▸ Ops") {
+		t.Fatalf("collections rows:\n%s", strings.Join(rows[:7], "\n"))
 	}
 }
 
@@ -1155,7 +1156,7 @@ func TestTriggerSingleJobWithAllParameterTypes(t *testing.T) {
 
 	// summary: values listed, the password masked.
 	h.expect("Ready to trigger 1 job(s)", "team/api/deploy")
-	h.expect("  ENV = prod", "  DRY_RUN = true", "  REGION = us", "  API_KEY = ••••", "  NOTES = line-2")
+	h.expect("  ENV     = prod", "  DRY_RUN = true", "  REGION  = us", "  API_KEY = ••••", "  NOTES   = line-2")
 	h.expectNot(secretValue)
 
 	// n goes back to the form (values kept), enter submits again.
@@ -1163,7 +1164,7 @@ func TestTriggerSingleJobWithAllParameterTypes(t *testing.T) {
 	h.expect("(password)")
 	h.expectNot(secretValue)
 	h.key("enter")
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod")
 	if len(f.Triggers()) != 0 {
 		t.Fatal("triggered before confirming")
 	}
@@ -1190,7 +1191,7 @@ func TestTriggerParamDefaultsAreSentAsIs(t *testing.T) {
 	h.openCollection("Ops")
 	h.key("t")
 	h.key("enter", "enter", "enter", "enter", "enter") // accept every default
-	h.expect("  ENV = staging", "  DRY_RUN = false", "  REGION = eu", "  NOTES = line")
+	h.expect("  ENV     = staging", "  DRY_RUN = false", "  REGION  = eu", "  NOTES   = line")
 	h.key("enter") // enter also confirms the summary
 	tr := triggerFor(t, f, "team/api/deploy")
 	want := vals("ENV", "staging", "DRY_RUN", "false", "REGION", "eu", "API_KEY", "", "NOTES", "line")
@@ -1312,7 +1313,7 @@ func parseSummary(text string, jobs []string) map[string]map[string]string {
 		}
 		if cur != nil {
 			if k, v, ok := strings.Cut(l, " = "); ok {
-				cur[k] = v
+				cur[strings.TrimSpace(k)] = v
 			}
 		}
 	}
@@ -1387,7 +1388,7 @@ func TestTriggerMultipleJobsOneRefusedOthersContinue(t *testing.T) {
 	}
 	// and the monitor says why the third one did not start.
 	h.expectRow("team/web/build", "FAILED", "failed to start", "Jenkins refused the request")
-	h.expect("no permission to build")
+	h.expect("403 Forbidden") // the note is last and is cut to fit
 	h.expectNot("●  QUEUED  team/web/build")
 }
 
@@ -1519,7 +1520,7 @@ func TestMonitorConsoleLog(t *testing.T) {
 }
 
 // The Run Monitor's status line is on the title row, and the job list starts
-// one blank line under it.
+// one blank line under it, then the column titles.
 func TestMonitorBlankLineAboveJobs(t *testing.T) {
 	f := mixFixture(t)
 	h := newApp(t, f, withCollections(collectionsTOML("Mix", mixJobs...)))
@@ -1530,8 +1531,8 @@ func TestMonitorBlankLineAboveJobs(t *testing.T) {
 	h.expectTitle("Run Monitor: Mix")
 	rows := strings.Split(h.screenText(), "\n")
 	if !strings.HasPrefix(rows[0], "Run Monitor: Mix") || !strings.Contains(rows[0], "hiding 2 successful (s to show) · 2 remaining") ||
-		rows[1] != "" || !strings.Contains(rows[2], "team/") {
-		t.Fatalf("monitor rows:\n%s", strings.Join(rows[:4], "\n"))
+		rows[1] != "" || !strings.Contains(rows[2], "Pipeline") || !strings.Contains(rows[3], "team/") {
+		t.Fatalf("monitor rows:\n%s", strings.Join(rows[:5], "\n"))
 	}
 }
 
@@ -1817,7 +1818,7 @@ func TestRerunFromMonitorPrefillsFormAndTracksNewBuild(t *testing.T) {
 	h.typeText(secretValue)          // the password is asked for again
 	h.key("enter")
 	h.key("enter") // NOTES -> submit
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod", "  DRY_RUN = true", "  REGION = ap", "  NOTES = line-9")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod", "  DRY_RUN = true", "  REGION  = ap", "  NOTES   = line-9")
 	h.expectNot(secretValue)
 	h.key("y")
 
@@ -1952,7 +1953,7 @@ func TestOverviewShowsCountsAndOpensTheMonitor(t *testing.T) {
 	h.loginOK()
 	h.menuTo(2)
 	h.expectTitle("Overview")
-	h.expect("Mix", "1 failed · 1 running · 1 queued", "Calm", "nothing failed or running")
+	h.expect("Mix", "1 failed", "1 running", "1 queued", "Calm", "1 jobs")
 
 	// Enter opens the highlighted Collection's monitor; esc returns and polling resumes.
 	h.key("down", "enter")

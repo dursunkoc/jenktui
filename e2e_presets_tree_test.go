@@ -27,8 +27,8 @@ func TestPresetsScreenIsATreeOfPresetNamesWithFilterAndPreview(t *testing.T) {
 	h.key("left", "left", "down", "right", "down") // nightly > api/deploy
 	h.expect("team/api/deploy", "team/web/build")
 	h.key("left", "left", "down", "right", "down") // prod > api/deploy
-	h.expect("team/api/deploy ▸ prod", "ENV = prod", "REGION = us", "DRY_RUN = true",
-		"OLD = x (no longer a parameter)", "API_KEY = (asked when triggering)")
+	h.expect("team/api/deploy ▸ prod", "ENV     = prod", "REGION  = us", "DRY_RUN = true",
+		"OLD     = x (no longer a parameter)", "API_KEY = (asked when triggering)")
 	h.expectNot("leak")
 
 	h.key("/")
@@ -45,7 +45,7 @@ func TestPresetsScreenIsATreeOfPresetNamesWithFilterAndPreview(t *testing.T) {
 func TestPresetsScreenTriggerOnAJobRowGoesToTheSelectionMonitor(t *testing.T) {
 	h, f := presetsScreenHarness(t)
 	h.key("down", "down", "down", "right", "down", "t") // prod > api/deploy
-	h.expect("Ready to trigger 1 job(s)", "  ENV = prod")
+	h.expect("Ready to trigger 1 job(s)", "  ENV     = prod")
 	h.key("y")
 	h.expectTitle("Run Monitor: Selection")
 	tr := triggerFor(t, f, "team/api/deploy")
@@ -59,7 +59,7 @@ func TestPresetsScreenTriggerOnAJobRowGoesToTheSelectionMonitor(t *testing.T) {
 func TestPresetsScreenTriggerOnAPresetRowStartsEveryJobTogether(t *testing.T) {
 	h, f := presetsScreenHarness(t)
 	h.key("down", "down", "t") // nightly: two jobs
-	h.expect("Ready to trigger 2 job(s)", "ENV = nightly", "TARGET = all")
+	h.expect("Ready to trigger 2 job(s)", "ENV     = nightly", "TARGET = all")
 	h.key("y")
 	h.expectTitle("Run Monitor: Selection")
 	if tr := triggerFor(t, f, "team/api/deploy"); tr.Params.Get("ENV") != "nightly" {
@@ -114,7 +114,7 @@ func TestPresetsScreenEditSavesOneJobsValuesKeepingLastUsed(t *testing.T) {
 	h.expectNot("API_KEY", "leak")
 	h.replaceField("qa")
 	h.key("enter", "enter", "enter", "enter")
-	h.expect("Saved preset prod for team/api/deploy", "ENV = qa")
+	h.expect("Saved preset prod for team/api/deploy", "ENV     = qa")
 	got := readFile(t, h.path("presets.toml"))
 	if !strings.Contains(got, "ENV = 'qa'") || strings.Contains(got, "leak") {
 		t.Fatalf("presets.toml:\n%s", got)
