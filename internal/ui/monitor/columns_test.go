@@ -113,9 +113,9 @@ func TestStageDurationsLineUp(t *testing.T) {
 	}
 	ends := map[int]bool{}
 	for _, r := range rows {
-		if strings.Contains(r, "lint") { // empty duration cell stays blank at its width
-			if lipgloss.Width(r) != lipgloss.Width(rows[0]) {
-				t.Errorf("blank cell lost its width: %q", r)
+		if strings.Contains(r, "lint") { // empty duration cell: no trailing spaces
+			if strings.HasSuffix(r, " ") {
+				t.Errorf("trailing spaces after a blank cell: %q", r)
 			}
 			continue
 		}

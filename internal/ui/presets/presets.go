@@ -960,9 +960,12 @@ func (s *screen) widths() []int {
 			rows = append(rows, []string{l, t})
 		}
 	}
-	tb := widgets.Table{Columns: []widgets.Column{{Shrink: 1, Min: 8}, {Align: widgets.Right}}, Gap: "  "}
-	return tb.Widths(rows, s.w-2) // 2 for the cursor mark
+	return rowTable.Widths(rows, s.w-2) // 2 for the cursor mark
 }
+
+// rowTable lays out a row's name (drawn by the caller) and its tail: the job
+// count of a preset, or the MISSING badge of a job.
+var rowTable = widgets.Table{Columns: []widgets.Column{{Shrink: 1, Min: 8}, {Align: widgets.Right}}, Gap: "  "}
 
 func (s *screen) line(r trow, cur bool, w []int) string {
 	var text string
@@ -1001,13 +1004,14 @@ func (s *screen) line(r trow, cur bool, w []int) string {
 		}
 	}
 	text = ansi.Truncate(text, max(w[0]-len(indent), 0), "…")
-	pad := strings.Repeat(" ", max(w[0]-len(indent)-lipgloss.Width(text), 0))
 	out := s.mark(text, cur, checked, indent)
 	if tail == "" {
 		return out
 	}
-	tw := w[1]
-	return out + pad + "  " + strings.Repeat(" ", max(tw-lipgloss.Width(tail), 0)) + tail
+	// The table lays out the name and the tail; the name is already drawn
+	// (and styled), so only what follows it is added.
+	row := rowTable.Row([]string{text, tail}, []int{w[0] - len(indent), w[1]})
+	return out + ansi.TruncateLeft(row, lipgloss.Width(text), "")
 }
 
 // mark prefixes text with the cursor mark (or blanks) and indent, styled by

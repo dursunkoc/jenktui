@@ -1124,21 +1124,6 @@ func (s *treeScreen) allCells() [][]string {
 	return out
 }
 
-// drawnWidth is the width of a row drawn at widths w, gaps included.
-func drawnWidth(w []int) int {
-	sum, drawn := 0, 0
-	for _, x := range w {
-		if x > 0 {
-			sum += x
-			drawn++
-		}
-	}
-	if drawn > 1 {
-		sum += (drawn - 1) * len(colGap)
-	}
-	return sum
-}
-
 func (s *treeScreen) renderRow(r trow, cursor bool, w []int) string {
 	box := s.selState(r)
 	badge := s.badgeOf(r)
@@ -1148,7 +1133,7 @@ func (s *treeScreen) renderRow(r trow, cursor bool, w []int) string {
 	namePart := widgets.Cell(nameCell(r), w[0], widgets.Left)
 	text := treeTable.Row([]string{nameCell(r), r.branchCell()}, rw)
 	if badge != "" || cursor {
-		text += strings.Repeat(" ", max(drawnWidth(rw)-lipgloss.Width(text), 0))
+		text += strings.Repeat(" ", max(treeTable.Total(rw)-lipgloss.Width(text), 0))
 	}
 	cut := min(len(namePart), len(text)) // the row has no trailing spaces
 	namePart, rest := text[:cut], text[cut:]
