@@ -1,0 +1,41 @@
+internal/jenkins/stagegraph.go
+  s_aff76465bbdc8f::t_5bf667520dfbc7 6,16-38,67-69,83-84,90,96-99,111,143,155-158,169-178
+  s_aff76465bbdc8f::t_8b2d8d0157d6eb 103-107
+internal/ui/monitor/monitor.go
+  s_aff76465bbdc8f::t_0b1eb08aa3af9d 663,665-666
+internal/jenkins/client.go
+  s_aff76465bbdc8f::t_5bf667520dfbc7 114-116,139
+internal/jenkins/stagegraph_test.go
+  s_aff76465bbdc8f::t_30f516ffd26a37 9-10,237,271-276,278,281,286-287
+  s_aff76465bbdc8f::t_13a9ce4e65ca68 177-236,238-270,277,279-280,282-285,288-302
+internal/jenkins/status.go
+  s_aff76465bbdc8f::t_a37426ee06b70c 293-340
+internal/jenkins/blueocean.go
+  s_aff76465bbdc8f::t_5bf667520dfbc7 38,45
+  s_aff76465bbdc8f::t_4e299714880792 107-119,146-149,151,162-170
+  s_aff76465bbdc8f::t_52c8ed9df58a6f 171-172
+internal/ui/monitor/graph.go
+  s_aff76465bbdc8f::t_0b1eb08aa3af9d 64-69,72,77-78,81,84-86,107-113,115-165
+TODO.md
+  s_aff76465bbdc8f::t_dd028fa46a2d9d 141
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_490505c0c7e935 83-91
+docs/spec-stage-graph.md
+  s_aff76465bbdc8f::t_614c2614f7be19 165,189-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ab625806a0250861699d9c4bc58043bc81c00172",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
