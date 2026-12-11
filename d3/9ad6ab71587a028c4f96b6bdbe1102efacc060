@@ -1,0 +1,35 @@
+internal/ui/monitor/logview.go
+  s_aff76465bbdc8f::t_602b5c48116eab 135-144,146,148,150-153,155-156
+internal/ui/monitor/actions.go
+  s_aff76465bbdc8f::t_602b5c48116eab 163-172,174,176-179,181
+  s_aff76465bbdc8f::t_7e7fdae399c325 4
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_a8c7a50741c731 144
+internal/ui/monitor/render.go
+  s_aff76465bbdc8f::t_602b5c48116eab 423,426-431,433,444,448,465-467,472
+  s_aff76465bbdc8f::t_7e7fdae399c325 5
+internal/ui/monitor/monitor_test.go
+  s_aff76465bbdc8f::t_0dccc9b00f3c9c 359,682,913,925
+README.md
+  s_aff76465bbdc8f::t_a8c7a50741c731 31
+internal/ui/monitor/monitor.go
+  s_aff76465bbdc8f::t_602b5c48116eab 656-674,680
+internal/ui/monitor/graph_test.go
+  s_aff76465bbdc8f::t_a8c7a50741c731 243-317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d39ad6ab71587a028c4f96b6bdbe1102efacc060",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
