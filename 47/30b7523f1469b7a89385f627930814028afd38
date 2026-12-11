@@ -1,0 +1,27 @@
+TODO.md
+  s_aff76465bbdc8f::t_5540f06862c158 7,18
+docs/spec-aligned-columns.md
+  s_aff76465bbdc8f::t_5540f06862c158 3
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_5540f06862c158 11
+docs/spec-stage-graph.md
+  s_aff76465bbdc8f::t_5540f06862c158 3
+CHANGELOG.md
+  s_aff76465bbdc8f::t_5540f06862c158 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4730b7523f1469b7a89385f627930814028afd38",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
