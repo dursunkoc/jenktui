@@ -1952,7 +1952,7 @@ func TestOverviewShowsCountsAndOpensTheMonitor(t *testing.T) {
 	h.loginOK()
 	h.menuTo(2)
 	h.expectTitle("Overview")
-	h.expect("Mix", "1 failed · 1 running · 1 queued", "Calm", "nothing failed or running")
+	h.expect("Mix", "1 failed", "1 running", "1 queued", "Calm", "1 jobs")
 
 	// Enter opens the highlighted Collection's monitor; esc returns and polling resumes.
 	h.key("down", "enter")
