@@ -1,0 +1,33 @@
+README.md
+  s_aff76465bbdc8f::t_03db7c70f0725e 214
+internal/ui/monitor/history.go
+  s_aff76465bbdc8f::t_5b684c271ff626 13,224
+  s_aff76465bbdc8f::t_b467d5d139a471 212,222-223,225-229,233-239
+internal/ui/monitor/columns_test.go
+  s_aff76465bbdc8f::t_9c30b767703286 116-118,160
+  s_aff76465bbdc8f::t_975e62c19633a7 90-114,119-159,161-163
+  s_aff76465bbdc8f::t_769f37de6e21a3 115
+internal/ui/monitor/display_test.go
+  s_aff76465bbdc8f::t_9c30b767703286 289
+internal/ui/monitor/render.go
+  s_aff76465bbdc8f::t_5b684c271ff626 134-141,376
+  s_aff76465bbdc8f::t_b467d5d139a471 369,371,373,377-379,410-417,420,422-425,430
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_d4bb6078384b32 144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de055d3307c8d81cd9d35bdbb9ba02a91c9d37cf",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
