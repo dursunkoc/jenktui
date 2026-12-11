@@ -2,6 +2,7 @@ package jenkins
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -298,5 +299,25 @@ func TestStageGraphNetworkErrorIsReturned(t *testing.T) {
 	ts.Close() // connection refused
 	if _, err := c.StageGraph(context.Background(), "pipe", 4); !errors.Is(err, ErrNetwork) {
 		t.Fatalf("want ErrNetwork, got %v", err)
+	}
+}
+
+// pgvNode.convert keeps every node: stages nested in a stage (each chained by
+// nextSibling) and a top-level stage's nextSibling chain.
+func TestPGVConvertKeepsEveryNode(t *testing.T) {
+	js := `[{"id":"1","name":"Outer","state":"success","type":"STAGE","children":[
+	  {"id":"2","name":"inner-a","state":"success","type":"STAGE","children":[],"nextSibling":
+	    {"id":"3","name":"inner-b","state":"success","type":"STAGE","children":[],"nextSibling":null}}],
+	  "nextSibling":{"id":"4","name":"After","state":"success","type":"STAGE","children":[]}}]`
+	var nodes []pgvNode
+	if err := json.Unmarshal([]byte(js), &nodes); err != nil {
+		t.Fatal(err)
+	}
+	tree := pgvStageList(nodes)
+	if got := strings.Join(stageNames(tree), " "); got != "Outer [inner-a,inner-b] After" {
+		t.Fatalf("got %q (%d stages)", got, countAll(tree))
+	}
+	if tree[0].Children[0].Parallel || tree[0].Children[1].Parallel {
+		t.Fatalf("nested stages are not branches: %+v", tree[0].Children)
 	}
 }

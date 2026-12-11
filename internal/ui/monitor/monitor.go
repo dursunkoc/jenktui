@@ -657,19 +657,19 @@ func (m *model) pause() {
 }
 
 // stagePaths lists the selectable rows of the Stage Graph in drawing order:
-// each stage, then its branches, each followed by its chain. Connector lines
-// are not rows. The stage cursor indexes this list.
+// each stage followed by its children, depth first. Connector lines are not
+// rows. The stage cursor indexes this list.
 func stagePaths(stages []jenkins.Stage) [][]int {
 	var out [][]int
-	for i, s := range stages {
-		out = append(out, []int{i})
-		for _, j := range drawnChildren(stageDepth, s) {
-			out = append(out, []int{i, j})
-			for _, k := range drawnChildren(branchDepth, s.Children[j]) {
-				out = append(out, []int{i, j, k})
-			}
+	var walk func(ss []jenkins.Stage, path []int)
+	walk = func(ss []jenkins.Stage, path []int) {
+		for i, s := range ss {
+			p := append(slices.Clone(path), i)
+			out = append(out, p)
+			walk(s.Children, p)
 		}
 	}
+	walk(stages, nil)
 	return out
 }
 

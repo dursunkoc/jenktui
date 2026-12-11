@@ -145,11 +145,19 @@ func (c *Client) pgvStages(ctx context.Context, fullName string, number int) ([]
 	if r.Status != "ok" || r.Data == nil {
 		return nil, errSourceAbsent
 	}
-	out := make([]Stage, 0, len(r.Data.Stages))
-	for _, n := range r.Data.Stages {
-		out = append(out, n.convert())
+	return pgvStageList(r.Data.Stages), nil
+}
+
+// pgvStageList converts the top-level nodes in order; a node's nextSibling
+// chain follows it as further top-level stages, so no node is left out.
+func pgvStageList(nodes []pgvNode) []Stage {
+	out := make([]Stage, 0, len(nodes))
+	for _, n := range nodes {
+		for c := &n; c != nil; c = c.NextSibling {
+			out = append(out, c.convert())
+		}
 	}
-	return out, nil
+	return out
 }
 
 // convert reads a node and the nodes nested in it. Stages in a row are linked

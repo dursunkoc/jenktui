@@ -46,7 +46,7 @@ A **Stage** that a Pipeline runs at the same time as its siblings, inside anothe
 _Avoid_: parallel stage, thread.
 
 **Stage Graph**
-The vertical drawing of a build's **Stages**: a node for each Stage, connectors between them that take the colour of the Stage above, and a Stage's **Parallel Branches** listed under it. The **Run Monitor** shows it under the running build the cursor is on, and a build's details show it with durations.
+The vertical drawing of a build's **Stages**: a node for each Stage, connectors between them that take the colour of the Stage above, and a Stage's **Parallel Branches** and the Stages nested in it listed under it. The **Run Monitor** shows it under the running build the cursor is on, and a build's details show it with durations.
 _Avoid_: pipeline view, stage line.
 
 **Console Log**

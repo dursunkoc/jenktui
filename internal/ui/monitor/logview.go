@@ -130,36 +130,40 @@ func (m *model) openLog(stage bool) tea.Cmd {
 }
 
 // stageAt resolves the highlighted details line to the nodes that hold its
-// output. A stage with no branch, a branch with no chain and a chain stage are
-// each one stage node whose steps are looked up from its own id; a stage with
-// branches is its branches' output and a branch with a chain its chain's.
+// output: a stage, branch or nested stage with nothing under it is one stage
+// node whose steps are looked up from its own id; one with children is its
+// children's output.
 func (m *model) stageAt(st runState) (string, []logNode) {
 	paths := stagePaths(st.stages)
 	if m.stageCur < 0 || m.stageCur >= len(paths) {
 		return "", nil
 	}
 	p := paths[m.stageCur]
-	s := st.stages[p[0]]
-	switch len(p) {
-	case 1:
-		return "stage " + s.Name, logNodes(1, s)
-	case 2:
-		b := s.Children[p[1]]
-		return "branch " + b.Name + " (" + s.Name + ")", logNodes(2, b)
+	chain := []jenkins.Stage{st.stages[p[0]]}
+	for _, i := range p[1:] {
+		chain = append(chain, chain[len(chain)-1].Children[i])
 	}
-	b := s.Children[p[1]]
-	c := b.Children[p[2]]
-	return "stage " + c.Name + " (" + b.Name + ", " + s.Name + ")", logNodes(3, c)
+	s := chain[len(chain)-1]
+	what := "stage " + s.Name
+	if len(p) == 2 && s.Parallel {
+		what = "branch " + s.Name
+	}
+	if len(p) > 1 {
+		var up []string
+		for i := len(chain) - 2; i >= 0; i-- {
+			up = append(up, chain[i].Name)
+		}
+		what += " (" + strings.Join(up, ", ") + ")"
+	}
+	return what, logNodes(s)
 }
 
-// logNodes lists the nodes whose output makes up s, which sits depth levels
-// down the graph: its drawn children's, or s itself as a stage node.
-func logNodes(depth int, s jenkins.Stage) []logNode {
+// logNodes lists the nodes whose output makes up s: its children's, or s
+// itself as a stage node.
+func logNodes(s jenkins.Stage) []logNode {
 	var out []logNode
 	for _, c := range s.Children {
-		if depth < 3 && drawnAt(depth, c) {
-			out = append(out, logNodes(depth+1, c)...)
-		}
+		out = append(out, logNodes(c)...)
 	}
 	if len(out) == 0 {
 		return []logNode{{s.ID, s.Name, true}}

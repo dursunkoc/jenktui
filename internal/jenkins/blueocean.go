@@ -86,17 +86,24 @@ func (c *Client) blueOceanPath(fullName string) string {
 	return sb.String()
 }
 
-// boTree builds the Stage trees: top-level nodes (no firstParent) in list
-// order; under a stage, its PARALLEL nodes are branches, and the nodes that
-// follow a branch's first node by edges (or name it as firstParent) are the
-// chain of stages in that branch.
+// boTree builds the Stage trees and never drops a node. Top-level stages are
+// the nodes with no firstParent, or whose firstParent names no node (an
+// orphan), in list order. Under a stage, its PARALLEL nodes are branches and
+// the nodes that follow a branch's first node by edges are the chain of stages
+// in that branch; any other node naming the stage as firstParent is a stage
+// nested in it, and the nodes that follow it by edges are the next stages in
+// the same row. A node that is still unplaced (a firstParent cycle, an edge
+// target whose source is not in the group) is kept: in its group, or as a
+// top-level stage at the end.
 func boTree(nodes []boNode) []Stage {
 	byParent := map[string][]boNode{}
 	byID := map[string]boNode{}
-	var top []boNode
 	for _, n := range nodes {
 		byID[n.ID] = n
-		if n.FirstParent == nil || *n.FirstParent == "" {
+	}
+	var top []boNode
+	for _, n := range nodes {
+		if _, ok := byID[deref(n.FirstParent)]; !ok {
 			top = append(top, n)
 		} else {
 			byParent[*n.FirstParent] = append(byParent[*n.FirstParent], n)
@@ -104,8 +111,8 @@ func boTree(nodes []boNode) []Stage {
 	}
 	seen := map[string]bool{}
 	var build func(n boNode, parallel bool) Stage
-	// chainAfter follows a branch's edges: the next nodes of the group are
-	// stages in a row inside the branch.
+	// chainAfter follows edges inside the group: the next nodes are stages in
+	// a row after head.
 	chainAfter := func(head boNode, inGroup map[string]bool) []Stage {
 		var chain []Stage
 		for cur := head; ; {
@@ -141,14 +148,22 @@ func boTree(nodes []boNode) []Stage {
 			if targets[g.ID] || seen[g.ID] {
 				continue
 			}
-			// A head of the group: a branch of this stage, or (inside a
-			// branch) the first stage of its chain.
+			// A head of the group: a branch of this stage (its chain hangs
+			// below it), or a stage nested in it (its row continues beside it).
 			isBranch := g.Type == "PARALLEL" && !parallel
 			child := build(g, isBranch)
+			chain := chainAfter(g, inGroup)
 			if isBranch {
-				child.Children = append(child.Children, chainAfter(g, inGroup)...)
+				child.Children = append(child.Children, chain...)
+				st.Children = append(st.Children, child)
+				continue
 			}
-			st.Children = append(st.Children, child)
+			st.Children = append(append(st.Children, child), chain...)
+		}
+		for _, g := range group {
+			if !seen[g.ID] {
+				st.Children = append(st.Children, build(g, false))
+			}
 		}
 		return st
 	}
@@ -156,7 +171,19 @@ func boTree(nodes []boNode) []Stage {
 	for _, n := range top {
 		out = append(out, build(n, false))
 	}
+	for _, n := range nodes {
+		if !seen[n.ID] {
+			out = append(out, build(n, false))
+		}
+	}
 	return out
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // nextInGroup is the first node cur has an edge to that is in the group and

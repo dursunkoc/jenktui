@@ -138,6 +138,7 @@ Open owner checks, from [docs/spec-stage-graph.md](docs/spec-stage-graph.md). On
 - [ ] Pipeline Graph View's URL prefix on the installed version (`stages/tree` is current; older versions used another prefix, unconfirmed).
 - [ ] Blue Ocean's URL for a folder job and for a Multibranch branch (the branch name double-encoded), and its `startTime` format.
 - [ ] `finished` and the other plugin states map as the spec's table says.
+- [ ] Stages nested inside a stage (declarative sequential stages) are all shown, in the list and in Details (shapes unconfirmed on a real Jenkins for both plugins).
 - [ ] The real shape of a branch's sequential chain (children vs nextSibling); the client reads both.
 - [ ] The plugins' node ids and the `wfapi` ids agree (not needed by the design, since a plugin answers on its own, but stage logs use the plugin's ids).
 

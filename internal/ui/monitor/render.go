@@ -426,18 +426,9 @@ func (m *model) detailView() string {
 		head = append(head, m.fit(l))
 	}
 	head = append(head, "")
-	first, curLine := len(head), 0
 	switch {
 	case len(st.stages) > 0:
-		o := graphOpts{Connectors: true, Now: m.deps.Now(), Width: max(m.availW()-2, 1)}
-		paths := stagePaths(st.stages)
-		for _, l := range m.stageGraph(st.stages, o) {
-			cur := l.Path != nil && m.stageCur < len(paths) && slices.Equal(l.Path, paths[m.stageCur])
-			if cur {
-				curLine = len(head) - first
-			}
-			head = append(head, m.fit(m.detailLine(l.Text, cur)))
-		}
+		head = append(head, m.detailGraph(st, len(head))...)
 	case st.noStages:
 		head = append(head, m.th.MutedTxt.Render("No pipeline stages for this job."))
 	case st.success():
@@ -446,19 +437,71 @@ func (m *model) detailView() string {
 		head = append(head, m.th.MutedTxt.Render("No stage information yet."))
 	}
 	if m.h > 0 && len(head) > m.h {
-		// Keep the highlighted stage on screen: drop lines after the header.
-		top := first
-		if top < 0 {
-			top = 0
-		}
-		off := max(top+curLine-(m.h-top-1), top)
-		off = min(off, len(head)-1)
-		if off > top {
-			head = append(append([]string{}, head[:top]...), head[off:]...)
-		}
-		head = head[:min(len(head), m.h)]
+		head = head[:m.h]
 	}
 	return strings.Join(head, "\n")
+}
+
+// detailGraph is the Stage Graph lines of the Details view of st, below the
+// used lines of the header. When the graph does not fit the lines left, the
+// connector lines are dropped first (one line per stage); when it still does
+// not fit, a window around the highlighted stage is shown, with a muted
+// "↑ n more" / "↓ n more" line at an edge that hides stages. The hint lines
+// come from the same budget and are not selectable.
+func (m *model) detailGraph(st runState, used int) []string {
+	o := graphOpts{Connectors: true, Now: m.deps.Now(), Width: max(m.availW()-2, 1)}
+	g := m.stageGraph(st.stages, o)
+	avail := 1 << 20
+	if m.h > 0 {
+		avail = max(m.h-used, 1)
+	}
+	if len(g) > avail {
+		o.Connectors = false
+		g = m.stageGraph(st.stages, o)
+	}
+	paths := stagePaths(st.stages)
+	lines, cur := make([]string, len(g)), 0
+	for n, l := range g {
+		isCur := l.Path != nil && m.stageCur < len(paths) && slices.Equal(l.Path, paths[m.stageCur])
+		if isCur {
+			cur = n
+		}
+		lines[n] = m.fit(m.detailLine(l.Text, isCur))
+	}
+	if len(lines) <= avail {
+		return lines
+	}
+	off, vis := scrollWindow(len(lines), avail, cur)
+	out := make([]string, 0, avail)
+	if off > 0 {
+		out = append(out, m.fit(m.th.MutedTxt.Render(fmt.Sprintf("  ↑ %d more", off))))
+	}
+	out = append(out, lines[off:off+vis]...)
+	if below := len(lines) - off - vis; below > 0 {
+		out = append(out, m.fit(m.th.MutedTxt.Render(fmt.Sprintf("  ↓ %d more", below))))
+	}
+	return out
+}
+
+// scrollWindow picks the part of n lines (n > avail) shown in avail lines
+// around line cur: the first line off and the number of lines vis, leaving
+// room in avail for a hint line at each edge that hides lines. cur is always
+// inside the window.
+func scrollWindow(n, avail, cur int) (off, vis int) {
+	if avail < 3 {
+		// no room for hints: just keep the cursor line in view
+		vis = avail
+		return min(max(cur-vis+1, 0), n-vis), vis
+	}
+	if cur < avail-1 { // top: only a "↓" hint
+		return 0, avail - 1
+	}
+	if cur >= n-(avail-1) { // bottom: only a "↑" hint
+		return n - (avail - 1), avail - 1
+	}
+	vis = avail - 2
+	off = min(max(cur-vis/2, 1), n-vis-1)
+	return off, vis
 }
 
 func numSuffix(st runState) string {

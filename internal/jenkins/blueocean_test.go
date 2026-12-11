@@ -2,7 +2,9 @@ package jenkins
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -188,5 +190,70 @@ func TestStageGraphBlueOceanStaysChosen(t *testing.T) {
 	}
 	if s.Hits("/stages/tree") != treeHits {
 		t.Fatal("Pipeline Graph View was probed again")
+	}
+}
+
+// boNodes reads literal Blue Ocean nodes JSON.
+func boNodes(t *testing.T, js string) []boNode {
+	t.Helper()
+	var nodes []boNode
+	if err := json.Unmarshal([]byte(js), &nodes); err != nil {
+		t.Fatal(err)
+	}
+	return nodes
+}
+
+func stageNames(ss []Stage) (out []string) {
+	for _, s := range ss {
+		out = append(out, s.Name)
+		if len(s.Children) > 0 {
+			out = append(out, "["+strings.Join(stageNames(s.Children), ",")+"]")
+		}
+	}
+	return
+}
+
+func countAll(ss []Stage) int {
+	n := 0
+	for _, s := range ss {
+		n += 1 + countAll(s.Children)
+	}
+	return n
+}
+
+// boTree never drops a node: an orphan (firstParent names no node), nodes in
+// a firstParent cycle and stages in a row inside a stage all end up in the tree.
+func TestBoTreeKeepsEveryNode(t *testing.T) {
+	cases := map[string]struct {
+		js   string
+		want string
+	}{
+		"orphan becomes a top-level stage in list order": {
+			`[{"id":"1","displayName":"Build"},{"id":"2","displayName":"Orphan","firstParent":"99"},{"id":"3","displayName":"Deploy"}]`,
+			"Build Orphan Deploy"},
+		"firstParent chain of stages": {
+			`[{"id":"1","displayName":"Build","edges":[{"id":"2"}]},
+			  {"id":"2","displayName":"Test","firstParent":"1","edges":[{"id":"3"}]},
+			  {"id":"3","displayName":"Deploy","firstParent":"2"}]`,
+			"Build [Test [Deploy]]"},
+		"stages in a row inside a stage follow by edges": {
+			`[{"id":"1","displayName":"Outer","edges":[{"id":"4"}]},
+			  {"id":"2","displayName":"inner-a","firstParent":"1","edges":[{"id":"3"}]},
+			  {"id":"3","displayName":"inner-b","firstParent":"1"},
+			  {"id":"4","displayName":"After"}]`,
+			"Outer [inner-a inner-b] After"},
+		"a firstParent cycle is kept": {
+			`[{"id":"1","displayName":"Build"},{"id":"2","displayName":"a","firstParent":"3"},{"id":"3","displayName":"b","firstParent":"2"}]`,
+			"Build a [b]"},
+	}
+	for name, c := range cases {
+		nodes := boNodes(t, c.js)
+		tree := boTree(nodes)
+		if countAll(tree) != len(nodes) {
+			t.Errorf("%s: %d of %d nodes kept: %v", name, countAll(tree), len(nodes), stageNames(tree))
+		}
+		if got := strings.NewReplacer(",", " ").Replace(strings.Join(stageNames(tree), " ")); got != c.want {
+			t.Errorf("%s: got %q want %q", name, got, c.want)
+		}
 	}
 }

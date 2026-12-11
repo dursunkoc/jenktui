@@ -1,6 +1,9 @@
 package monitor
 
 import (
+	"fmt"
+	"math/rand"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -317,9 +320,10 @@ func TestStageAtResolvesBranchAndStage(t *testing.T) {
 	}
 }
 
-// Only Parallel children of a stage are branches; its other children (steps
-// or nested stages that are not parallel) are not drawn or selectable.
-func TestGraphDrawsOnlyParallelChildrenAsBranches(t *testing.T) {
+// A stage's Parallel children are its branches; its other children (stages
+// nested in it, steps) are drawn under it as a chain, and a branch's children
+// as its chain. Nothing is left out of the drawing.
+func TestGraphDrawsNonParallelChildrenAsNestedChain(t *testing.T) {
 	m := columnsModel(100)
 	st := []jenkins.Stage{{Name: "Test", Status: jenkins.StageRunning, Children: []jenkins.Stage{
 		{Name: "step", Status: jenkins.StageSuccess},
@@ -327,11 +331,178 @@ func TestGraphDrawsOnlyParallelChildrenAsBranches(t *testing.T) {
 			{Name: "inner", Status: jenkins.StageRunning}, {Name: "nested", Parallel: true, Status: jenkins.StageRunning}}},
 	}}}
 	got := graphText(m.stageGraph(st, graphOpts{Width: 40, Now: graphNow}))
-	if len(got) != 3 || !strings.HasPrefix(got[1], "└─ ⟳ a") || !strings.HasPrefix(got[2], "   ⟳ inner") {
-		t.Fatalf("got %q", got)
+	want := []string{"◉─ Test", "│  ✔ step", "└─ ⟳ a", "   ⟳ inner", "   ⟳ nested"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %q want %q", got, want)
 	}
-	if p := stagePaths(st); len(p) != 3 {
+	if p := stagePaths(st); len(p) != 5 || !slices.Equal(p[1], []int{0, 0}) || !slices.Equal(p[4], []int{0, 1, 1}) {
 		t.Fatalf("selectable rows %v", p)
+	}
+}
+
+func TestGraphSequentialStagesNestedInAStage(t *testing.T) {
+	m := columnsModel(100)
+	st := []jenkins.Stage{{Name: "Outer", Status: jenkins.StageFailed, Children: []jenkins.Stage{
+		{Name: "inner-a", Status: jenkins.StageSuccess, Duration: 3 * time.Second},
+		{Name: "inner-b", Status: jenkins.StageFailed, Children: []jenkins.Stage{{Name: "deep", Status: jenkins.StageFailed}}},
+	}}, {Name: "After", Status: jenkins.StageNotExecuted}}
+	got := graphText(m.stageGraph(st, graphOpts{Width: 40, Connectors: true, Now: graphNow}))
+	want := []string{"✘─ Outer", "│  ✔ inner-a  3s", "   ✘ inner-b", "     ✘ deep", "│", "○─ After"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func countStages(ss []jenkins.Stage) int {
+	n := 0
+	for _, s := range ss {
+		n += 1 + countStages(s.Children)
+	}
+	return n
+}
+
+// Every stage of a tree is a drawn line and a selectable row, and the drawn
+// rows and stagePaths agree, whatever the shape of the tree.
+func TestGraphDrawsEveryStageAndPathsMatch(t *testing.T) {
+	m := columnsModel(100)
+	r := rand.New(rand.NewSource(1))
+	var gen func(depth int) []jenkins.Stage
+	gen = func(depth int) []jenkins.Stage {
+		var out []jenkins.Stage
+		for i, n := 0, r.Intn(4); i < n && depth < 4; i++ {
+			out = append(out, jenkins.Stage{Name: "s", Parallel: r.Intn(3) == 0, Status: jenkins.StageSuccess, Children: gen(depth + 1)})
+		}
+		return out
+	}
+	for i := 0; i < 300; i++ {
+		st := gen(0)
+		for j := range st {
+			st[j].Parallel = false
+		}
+		var drawn [][]int
+		for _, l := range m.stageGraph(st, graphOpts{Connectors: true, Width: 80}) {
+			if l.Path != nil {
+				drawn = append(drawn, l.Path)
+			}
+		}
+		if p := stagePaths(st); !slices.EqualFunc(p, drawn, slices.Equal[[]int]) || len(p) != countStages(st) {
+			t.Fatalf("paths %v, drawn %v, stages %d", p, drawn, countStages(st))
+		}
+	}
+}
+
+func TestStageAtResolvesNestedStage(t *testing.T) {
+	m := detailsGraphModel()
+	m.runs[0].stages = []jenkins.Stage{{ID: "1", Name: "Outer", Status: jenkins.StageFailed, Children: []jenkins.Stage{
+		{ID: "2", Name: "inner-a", Status: jenkins.StageSuccess},
+		{ID: "3", Name: "inner-b", Status: jenkins.StageFailed, Children: []jenkins.Stage{{ID: "4", Name: "deep", Status: jenkins.StageFailed}}},
+	}}}
+	st := m.runs[0]
+	for cur, want := range map[int][2]string{
+		1: {"stage inner-a (Outer)", "2"},
+		3: {"stage deep (inner-b, Outer)", "4"},
+	} {
+		m.stageCur = cur
+		what, nodes := m.stageAt(st)
+		if what != want[0] || len(nodes) != 1 || nodes[0].id != want[1] {
+			t.Fatalf("row %d: %q %v", cur, what, nodes)
+		}
+	}
+	m.stageCur = 2 // inner-b: the output of its own chain
+	if _, nodes := m.stageAt(st); len(nodes) != 1 || nodes[0].id != "4" {
+		t.Fatalf("inner-b nodes %v", nodes)
+	}
+}
+
+// detailsFull is a run with n sequential stages (the last failed) in a Details
+// view of the given height.
+func detailsFull(n, h int) *model {
+	m := detailsGraphModel()
+	m.w, m.h = core.MinWidth, h
+	var st []jenkins.Stage
+	for i := 0; i < n; i++ {
+		st = append(st, jenkins.Stage{Name: fmt.Sprintf("S%02d", i), Status: jenkins.StageSuccess})
+	}
+	st[n-1].Status = jenkins.StageFailed
+	m.runs[0].stages = st
+	return m
+}
+
+func TestDetailsDropsConnectorsBeforeScrolling(t *testing.T) {
+	// the header takes 2 of the 13 lines: 11 stages fit one per line, not two
+	m := detailsFull(11, core.MinHeight-3)
+	v := ansi.Strip(m.detailView())
+	if strings.Contains(v, "more") || strings.Contains(v, "│") {
+		t.Fatalf("11 stages fit once the connectors are dropped:\n%s", v)
+	}
+	for i := 0; i < 11; i++ {
+		if !strings.Contains(v, fmt.Sprintf("S%02d", i)) {
+			t.Fatalf("stage %d missing:\n%s", i, v)
+		}
+	}
+	m = detailsFull(3, 30)
+	if v := ansi.Strip(m.detailView()); !strings.Contains(v, "│") {
+		t.Fatalf("connectors dropped though the graph fits:\n%s", v)
+	}
+}
+
+func TestDetailsScrollHintsStayInBudgetAndEveryStageIsReachable(t *testing.T) {
+	for _, n := range []int{25, 80} {
+		for _, h := range []int{core.MinHeight - 3, 20} {
+			m := detailsFull(n, h)
+			seen := map[string]bool{}
+			for step := 0; step < n; step++ {
+				m.stageCur = step
+				lines := strings.Split(ansi.Strip(m.detailView()), "\n")
+				if len(lines) > h {
+					t.Fatalf("n=%d h=%d cur=%d: %d lines:\n%s", n, h, step, len(lines), strings.Join(lines, "\n"))
+				}
+				marked := 0
+				for _, l := range lines {
+					if strings.HasPrefix(l, "▸ ") {
+						marked++
+						seen[strings.TrimSpace(strings.TrimPrefix(l, "▸ "))[len("●─ "):][:3]] = true
+					}
+				}
+				if marked != 1 {
+					t.Fatalf("n=%d h=%d cur=%d: %d marked rows:\n%s", n, h, step, marked, strings.Join(lines, "\n"))
+				}
+			}
+			if len(seen) != n {
+				t.Fatalf("n=%d h=%d: cursor showed %d stages", n, h, len(seen))
+			}
+		}
+	}
+}
+
+func TestDetailsScrollHintsCountHiddenStages(t *testing.T) {
+	m := detailsFull(25, core.MinHeight-3)
+	m.stageCur = 0
+	lines := strings.Split(ansi.Strip(m.detailView()), "\n")
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if !strings.HasPrefix(last, "↓ ") || !strings.HasSuffix(last, " more") || strings.Contains(strings.Join(lines, "\n"), "↑") {
+		t.Fatalf("top of the list:\n%s", strings.Join(lines, "\n"))
+	}
+	m.stageCur = 24
+	lines = strings.Split(ansi.Strip(m.detailView()), "\n")
+	first := ""
+	for _, l := range lines {
+		if strings.Contains(l, "↑") {
+			first = strings.TrimSpace(l)
+		}
+	}
+	if !strings.HasPrefix(first, "↑ ") || strings.Contains(strings.Join(lines, "\n"), "↓") {
+		t.Fatalf("bottom of the list:\n%s", strings.Join(lines, "\n"))
+	}
+	// the hint counts the stages hidden on that side: 12 rows shown, hidden above
+	shown := 0
+	for _, l := range lines {
+		if strings.Contains(l, "S") && strings.Contains(l, "─ S") {
+			shown++
+		}
+	}
+	if want := fmt.Sprintf("↑ %d more", 25-shown); first != want {
+		t.Fatalf("hint %q, want %q (shown %d)", first, want, shown)
 	}
 }
 

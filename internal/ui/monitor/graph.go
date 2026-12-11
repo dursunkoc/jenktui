@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,7 +29,7 @@ const foldOver = 6
 // graphLine is one line of a drawn Stage Graph.
 type graphLine struct {
 	Text    string // styled, already fitted to Width, no trailing spaces
-	Path    []int  // index path of the stage ([i]), branch ([i j]) or chain stage ([i j k]); nil for a connector line
+	Path    []int  // index path of the stage ([i]) or of a nested one ([i j], [i j k], ...); nil for a connector line
 	Running bool   // the line is a running stage, branch or chain stage
 }
 
@@ -41,9 +42,10 @@ var graphTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
 }}
 
 // stageGraph draws stages as a vertical Stage Graph: one node per stage,
-// a connector between stages (when o.Connectors), each stage's parallel
-// branches stacked under it and a branch's chain of stages nested under the
-// branch. The node, connector and duration columns line up on every line.
+// a connector between stages (when o.Connectors), each stage's children
+// stacked under it (Parallel children are its branches, the others stages
+// nested in it) and a child's own children nested under it, one level deeper.
+// Every stage of the tree is drawn. The node, connector and duration columns line up on every line.
 // The list and the Details view both draw through it.
 func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 	type row struct {
@@ -54,6 +56,16 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 	add := func(name, dur string, path []int, running bool) {
 		rows = append(rows, row{[]string{name, dur}, graphLine{Path: path, Running: running}})
 	}
+	// chain draws the children of s (at path), each as a line under prefix
+	// with its own children one level deeper.
+	var chain func(s jenkins.Stage, path []int, prefix string)
+	chain = func(s jenkins.Stage, path []int, prefix string) {
+		for k, c := range s.Children {
+			p := append(slices.Clone(path), k)
+			add(prefix+m.branchName(c), m.stageDur(c, o.Now), p, c.Status == jenkins.StageRunning)
+			chain(c, p, prefix+"  ")
+		}
+	}
 	for i, s := range stages {
 		if i > 0 && o.Connectors {
 			add(m.stageStyle(stages[i-1].Status).Render("│"), "", nil, false)
@@ -61,17 +73,17 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 		st := m.stageStyle(s.Status)
 		name := st.Render(nodeGlyph(s.Status)+"─") + " " + m.stageName(s)
 		add(name, m.stageDur(s, o.Now), []int{i}, s.Status == jenkins.StageRunning)
-		branches := drawnChildren(stageDepth, s)
-		drawn := foldBranches(s.Children, branches)
+		drawn := foldBranches(s.Children)
 		if !o.FoldBranches {
 			drawn = drawn[:0]
-			for _, j := range branches {
+			for j := range s.Children {
 				drawn = append(drawn, drawnBranch{index: j})
 			}
 		}
 		for n, d := range drawn {
 			tee, pipe := "├─ ", "│  "
-			if n == len(drawn)-1 {
+			last := n == len(drawn)-1
+			if last {
 				tee, pipe = "└─ ", "   "
 			}
 			if d.folded > 0 {
@@ -79,12 +91,15 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 				continue
 			}
 			j := d.index
-			b := s.Children[j]
-			add(st.Render(tee)+m.branchName(b), m.stageDur(b, o.Now), []int{i, j}, b.Status == jenkins.StageRunning)
-			for _, k := range drawnChildren(branchDepth, b) {
-				c := b.Children[k]
-				add(st.Render(pipe)+m.branchName(c), m.stageDur(c, o.Now), []int{i, j, k}, c.Status == jenkins.StageRunning)
+			c := s.Children[j]
+			lead, under := st.Render(tee), st.Render(pipe)
+			if !c.Parallel {
+				// a stage nested in the stage hangs under it like a chain, and
+				// its own children one level deeper
+				lead, under = st.Render(pipe), st.Render(pipe)+"  "
 			}
+			add(lead+m.branchName(c), m.stageDur(c, o.Now), []int{i, j}, c.Status == jenkins.StageRunning)
+			chain(c, []int{i, j}, under)
 		}
 	}
 	cells := make([][]string, len(rows))
@@ -104,30 +119,6 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 	return out
 }
 
-// Depths of the graph for drawnAt and drawnChildren: the depth of the parent
-// whose children are asked about.
-const (
-	stageDepth  = 1 // a top-level stage: its children are branches
-	branchDepth = 2 // a branch: its children are the chain of stages in it
-)
-
-// drawnAt reports whether child is drawn under a parent that sits depth
-// levels down the graph (stageDepth, branchDepth): a stage's Parallel
-// children are its branches, a branch's other children its chain.
-func drawnAt(depth int, child jenkins.Stage) bool { return child.Parallel == (depth == stageDepth) }
-
-// drawnChildren is the traversal rule of the graph, in one place: the indexes
-// of the children of parent (at depth) that are drawn, in order.
-func drawnChildren(depth int, parent jenkins.Stage) []int {
-	var out []int
-	for i, c := range parent.Children {
-		if drawnAt(depth, c) {
-			out = append(out, i)
-		}
-	}
-	return out
-}
-
 // drawnBranch is one line under a stage: the branch at index, or, when folded
 // is above zero, the line that stands for that many folded branches.
 type drawnBranch struct {
@@ -135,20 +126,20 @@ type drawnBranch struct {
 	folded int
 }
 
-// foldBranches turns the drawn branch indexes of a stage into its lines. A
-// stage with more than foldOver branches shows its successful ones as one
+// foldBranches turns the children of a stage into its lines. A stage with
+// more than foldOver children shows its successful branches as one
 // "N more succeeded" line, put where the first of them was.
-func foldBranches(branches []jenkins.Stage, drawn []int) []drawnBranch {
-	out := make([]drawnBranch, 0, len(drawn))
-	if len(drawn) <= foldOver {
-		for _, j := range drawn {
+func foldBranches(children []jenkins.Stage) []drawnBranch {
+	out := make([]drawnBranch, 0, len(children))
+	if len(children) <= foldOver {
+		for j := range children {
 			out = append(out, drawnBranch{index: j})
 		}
 		return out
 	}
 	foldAt, folded := -1, 0
-	for _, j := range drawn {
-		if branches[j].Status == jenkins.StageSuccess {
+	for j, c := range children {
+		if c.Parallel && c.Status == jenkins.StageSuccess {
 			if folded == 0 {
 				foldAt = len(out)
 				out = append(out, drawnBranch{})
