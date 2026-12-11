@@ -1,0 +1,24 @@
+internal/ui/monitor/render.go
+  s_aff76465bbdc8f::t_3e8373e1eb3ebd 57-58,60,151-153,184-185,190-194,202-208,210,216
+  s_aff76465bbdc8f::t_f121b2132b9141 161
+internal/ui/monitor/columns_test.go
+  s_aff76465bbdc8f::t_f6c9a1d8998f32 175-184,187-217
+  s_aff76465bbdc8f::t_f121b2132b9141 185-186
+  s_aff76465bbdc8f::t_a4fddaa58e5410 89-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9877bea9759b8a7e5a3b7e7ef8c790e07e48d324",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
