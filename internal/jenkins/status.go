@@ -256,12 +256,14 @@ const (
 	StageUnknown     StageStatus = "unknown"
 )
 
-// Stage is one pipeline stage; Children are the stages nested under it
-// (parallel branches). wfapi stages are flat: its stageFlowNodes are steps,
-// not branches, and are not read into Children.
+// Stage is one pipeline stage; Children are the stages nested under it. A
+// stage's Parallel children are its branches; a branch's non-Parallel children
+// are the chain of stages in a row inside it. wfapi stages are flat: its
+// stageFlowNodes are steps, not branches, and are not read into Children.
 type Stage struct {
 	ID        string // node id; the key of its console output
 	Name      string
+	Parallel  bool // this stage is a Parallel Branch of its parent
 	Status    StageStatus
 	Duration  time.Duration
 	StartTime time.Time // zero when unknown; the running stage's elapsed time is Now minus this

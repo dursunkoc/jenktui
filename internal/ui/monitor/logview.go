@@ -130,7 +130,9 @@ func (m *model) openLog(stage bool) tea.Cmd {
 }
 
 // stageAt resolves the highlighted details line to the nodes that hold its
-// output: a stage is the concatenation of its steps, a step is itself.
+// output. A stage with no branch, a branch with no chain and a chain stage are
+// each one stage node whose steps are looked up from its own id; a stage with
+// branches is its branches' output and a branch with a chain its chain's.
 func (m *model) stageAt(st runState) (string, []logNode) {
 	paths := stagePaths(st.stages)
 	if m.stageCur < 0 || m.stageCur >= len(paths) {
@@ -140,20 +142,29 @@ func (m *model) stageAt(st runState) (string, []logNode) {
 	s := st.stages[p[0]]
 	switch len(p) {
 	case 1:
-		if len(s.Children) == 0 {
-			return "stage " + s.Name, []logNode{{s.ID, s.Name, true}}
-		}
-		var nodes []logNode
-		for _, c := range s.Children {
-			nodes = append(nodes, logNode{id: c.ID, name: c.Name})
-		}
-		return "stage " + s.Name, nodes
+		return "stage " + s.Name, logNodes(1, s)
 	case 2:
-		c := s.Children[p[1]]
-		return "step " + c.Name + " (" + s.Name + ")", []logNode{{id: c.ID, name: c.Name}}
+		b := s.Children[p[1]]
+		return "branch " + b.Name + " (" + s.Name + ")", logNodes(2, b)
 	}
-	c := s.Children[p[1]].Children[p[2]]
-	return "step " + c.Name + " (" + s.Name + ")", []logNode{{id: c.ID, name: c.Name}}
+	b := s.Children[p[1]]
+	c := b.Children[p[2]]
+	return "stage " + c.Name + " (" + b.Name + ", " + s.Name + ")", logNodes(3, c)
+}
+
+// logNodes lists the nodes whose output makes up s, which sits depth levels
+// down the graph: its drawn children's, or s itself as a stage node.
+func logNodes(depth int, s jenkins.Stage) []logNode {
+	var out []logNode
+	for _, c := range s.Children {
+		if depth < 3 && drawnAt(depth, c) {
+			out = append(out, logNodes(depth+1, c)...)
+		}
+	}
+	if len(out) == 0 {
+		return []logNode{{s.ID, s.Name, true}}
+	}
+	return out
 }
 
 func (m *model) closeLog() {
@@ -169,14 +180,21 @@ func (m *model) fetchLog(start int64) tea.Cmd {
 			defer cancel()
 			// The run-level describe has no steps: ask the stage for them, and
 			// fall back to the stage's own node when it has none.
-			if len(nodes) == 1 && nodes[0].stage {
-				if steps, err := client.StageSteps(ctx, job, num, nodes[0].id); err == nil && len(steps) > 0 {
-					nodes = nil
-					for _, s := range steps {
-						nodes = append(nodes, logNode{id: s.ID, name: s.Name})
-					}
+			var expanded []logNode
+			for _, n := range nodes {
+				if !n.stage {
+					expanded = append(expanded, n)
+					continue
+				}
+				steps, err := client.StageSteps(ctx, job, num, n.id)
+				if err != nil || len(steps) == 0 {
+					expanded = append(expanded, n)
+				}
+				for _, s := range steps {
+					expanded = append(expanded, logNode{id: s.ID, name: s.Name})
 				}
 			}
+			nodes = expanded
 			var sb strings.Builder
 			for _, n := range nodes {
 				text, err := client.StageLog(ctx, job, num, n.id)

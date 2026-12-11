@@ -1489,6 +1489,34 @@ func TestMonitorStageLog(t *testing.T) {
 	h.expectNot("stage ", "compiled fine")
 }
 
+// With Pipeline Graph View installed the details view draws the parallel
+// branches, and l on a branch opens that branch's own log.
+func TestMonitorStageGraphFromPipelineGraphView(t *testing.T) {
+	f := mixFixture(t)
+	f.Plugins(jenkinstest.PipelineGraphView)
+	f.Job("team/api/deploy").Pipeline(
+		jenkinstest.Stage{Name: "Deploy", Status: jenkinstest.StageFailed, Children: []jenkinstest.Stage{
+			{Name: "unit", Status: jenkinstest.StageSuccess, Log: "unit out\n"},
+			{Name: "it", Status: jenkinstest.StageFailed, Log: "it out\n"}}},
+	).GraphTree(
+		jenkinstest.GraphStage{ID: "9", Name: "Build", State: jenkinstest.GraphSuccess},
+		jenkinstest.GraphStage{ID: "1", Name: "Deploy", State: jenkinstest.GraphFailure, Children: []jenkinstest.GraphStage{
+			{ID: "101", Name: "unit", Parallel: true, State: jenkinstest.GraphSuccess},
+			{ID: "102", Name: "it", Parallel: true, State: jenkinstest.GraphFailure},
+		}},
+	)
+	h := newApp(t, f, withCollections(collectionsTOML("Mix", mixJobs...)))
+	h.loginOK()
+	h.openCollections()
+	h.openCollection("Mix")
+	h.key("m")
+	h.key("enter")
+	h.expect("team/api/deploy #7", "├─ ✔ unit", "└─ ✘ it")
+	h.key("l") // the marker starts on the failed branch
+	h.expect("branch it (Deploy)", "it out")
+	h.expectNot("unit out")
+}
+
 // l in the details view shows the build's console log; esc returns to details.
 func TestMonitorConsoleLog(t *testing.T) {
 	f := mixFixture(t)

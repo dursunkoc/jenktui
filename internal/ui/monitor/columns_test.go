@@ -104,8 +104,8 @@ func TestStageDurationsLineUp(t *testing.T) {
 	m.runs[0].stages = []jenkins.Stage{
 		{Name: "Build", Status: jenkins.StageSuccess, Duration: 2*time.Minute + 3*time.Second},
 		{Name: "日本語ステージ", Status: jenkins.StageSuccess, Duration: 9 * time.Second, Children: []jenkins.Stage{
-			{Name: "unit", Status: jenkins.StageSuccess, Duration: 12 * time.Minute},
-			{Name: "lint", Status: jenkins.StageSuccess},
+			{Name: "unit", Parallel: true, Status: jenkins.StageSuccess, Duration: 12 * time.Minute},
+			{Name: "lint", Parallel: true, Status: jenkins.StageSuccess},
 		}},
 		{Name: "Deploy", Status: jenkins.StageSuccess, Duration: 45 * time.Second},
 	}

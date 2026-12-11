@@ -50,6 +50,8 @@ type Client struct {
 	crumbReady bool   // crumb state has been resolved (possibly "disabled")
 	crumbField string // empty when the crumb issuer is disabled
 	crumbValue string
+
+	stageChoice stageChoice // which stage source answered (StageGraph)
 }
 
 // New builds a Client with the requested TLS settings.

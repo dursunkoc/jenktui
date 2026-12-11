@@ -18,8 +18,8 @@ func graphStages() []jenkins.Stage {
 	return []jenkins.Stage{
 		{Name: "Provision", Status: jenkins.StageSuccess, Duration: 12 * time.Second},
 		{Name: "Test", Status: jenkins.StageRunning, StartTime: graphNow.Add(-62 * time.Second), Children: []jenkins.Stage{
-			{Name: "unit", Status: jenkins.StageSuccess, Duration: 20 * time.Second},
-			{Name: "integration", Status: jenkins.StageRunning, StartTime: graphNow.Add(-42 * time.Second), Children: []jenkins.Stage{
+			{Name: "unit", Parallel: true, Status: jenkins.StageSuccess, Duration: 20 * time.Second},
+			{Name: "integration", Parallel: true, Status: jenkins.StageRunning, StartTime: graphNow.Add(-42 * time.Second), Children: []jenkins.Stage{
 				{Name: "setup", Status: jenkins.StageSuccess, Duration: 5 * time.Second},
 				{Name: "run", Status: jenkins.StageRunning},
 			}},
@@ -41,7 +41,7 @@ func TestGraphDrawsNodesBranchesAndChain(t *testing.T) {
 	got := strings.Join(graphText(m.stageGraph(graphStages(), graphOpts{Width: 60, Connectors: true, Now: graphNow})), "\n")
 	// a branch that is not the last keeps the │ down its chain
 	st := graphStages()
-	st[1].Children = append(st[1].Children, jenkins.Stage{Name: "lint", Status: jenkins.StageNotExecuted})
+	st[1].Children = append(st[1].Children, jenkins.Stage{Name: "lint", Parallel: true, Status: jenkins.StageNotExecuted})
 	if g := graphText(m.stageGraph(st, graphOpts{Width: 60, Now: graphNow})); !strings.HasPrefix(g[4], "│  ✔ setup") || g[6] != "└─ ○ lint" {
 		t.Fatalf("chain under a middle branch: %q", g)
 	}
@@ -64,8 +64,8 @@ func TestGraphDrawsNodesBranchesAndChain(t *testing.T) {
 func TestGraphLastBranchAndNoConnectors(t *testing.T) {
 	m := columnsModel(100)
 	st := []jenkins.Stage{{Name: "Test", Status: jenkins.StageRunning, Children: []jenkins.Stage{
-		{Name: "a", Status: jenkins.StageSuccess},
-		{Name: "b", Status: jenkins.StageFailed, Children: []jenkins.Stage{{Name: "c", Status: jenkins.StageFailed}}},
+		{Name: "a", Parallel: true, Status: jenkins.StageSuccess},
+		{Name: "b", Parallel: true, Status: jenkins.StageFailed, Children: []jenkins.Stage{{Name: "c", Status: jenkins.StageFailed}}},
 	}}, {Name: "Next", Status: jenkins.StageNotExecuted}}
 	got := graphText(m.stageGraph(st, graphOpts{Width: 40, Now: graphNow}))
 	want := []string{"◉─ Test", "├─ ✔ a", "└─ ✘ b", "   ✘ c", "○─ Next"}
@@ -131,7 +131,7 @@ func TestGraphMinWidthDropsDurationsBeforeCuttingNames(t *testing.T) {
 func TestGraphPausedAndShapesWithoutColour(t *testing.T) {
 	m := columnsModel(100)
 	st := []jenkins.Stage{
-		{Name: "a", Status: jenkins.StageSuccess}, {Name: "b", Status: jenkins.StageRunning},
+		{Name: "a", Parallel: true, Status: jenkins.StageSuccess}, {Name: "b", Status: jenkins.StageRunning},
 		{Name: "c", Status: jenkins.StageNotExecuted}, {Name: "d", Status: jenkins.StageFailed},
 		{Name: "e", Status: jenkins.StageUnstable}, {Name: "f", Status: jenkins.StagePaused},
 		{Name: "g", Status: jenkins.StageAborted}, {Name: "h", Status: jenkins.StageUnknown},
@@ -247,8 +247,8 @@ func detailsGraphModel() *model {
 	m.runs = []runState{{run: Run{Job: "a"}, phase: phFinished, result: "FAILURE", stages: []jenkins.Stage{
 		{Name: "Build", Status: jenkins.StageSuccess, Duration: 5 * time.Second},
 		{Name: "Test", Status: jenkins.StageFailed, Duration: 70 * time.Second, Children: []jenkins.Stage{
-			{Name: "unit", Status: jenkins.StageSuccess, Duration: 20 * time.Second},
-			{Name: "it", Status: jenkins.StageFailed, Duration: 50 * time.Second},
+			{Name: "unit", Parallel: true, Status: jenkins.StageSuccess, Duration: 20 * time.Second},
+			{Name: "it", Parallel: true, Status: jenkins.StageFailed, Duration: 50 * time.Second},
 		}},
 		{Name: "Deploy", Status: jenkins.StageNotExecuted},
 	}}}
@@ -280,7 +280,7 @@ func TestDetailsGraphDurationsAlignWithoutFolding(t *testing.T) {
 	m := detailsGraphModel()
 	kids := make([]jenkins.Stage, 9)
 	for i := range kids {
-		kids[i] = jenkins.Stage{Name: "b" + string(rune('a'+i)), Status: jenkins.StageSuccess, Duration: time.Duration(i+1) * time.Second}
+		kids[i] = jenkins.Stage{Parallel: true, Name: "b" + string(rune('a'+i)), Status: jenkins.StageSuccess, Duration: time.Duration(i+1) * time.Second}
 	}
 	m.runs[0].stages[1].Children = kids
 	v := ansi.Strip(m.detailView())
@@ -313,5 +313,23 @@ func TestStageAtResolvesBranchAndStage(t *testing.T) {
 	m.stageCur = 4
 	if what, _ := m.stageAt(st); what != "stage Deploy" {
 		t.Fatalf("%q", what)
+	}
+}
+
+// Only Parallel children of a stage are branches; its other children (steps
+// or nested stages that are not parallel) are not drawn or selectable.
+func TestGraphDrawsOnlyParallelChildrenAsBranches(t *testing.T) {
+	m := columnsModel(100)
+	st := []jenkins.Stage{{Name: "Test", Status: jenkins.StageRunning, Children: []jenkins.Stage{
+		{Name: "step", Status: jenkins.StageSuccess},
+		{Name: "a", Parallel: true, Status: jenkins.StageRunning, Children: []jenkins.Stage{
+			{Name: "inner", Status: jenkins.StageRunning}, {Name: "nested", Parallel: true, Status: jenkins.StageRunning}}},
+	}}}
+	got := graphText(m.stageGraph(st, graphOpts{Width: 40, Now: graphNow}))
+	if len(got) != 3 || !strings.HasPrefix(got[1], "└─ ⟳ a") || !strings.HasPrefix(got[2], "   ⟳ inner") {
+		t.Fatalf("got %q", got)
+	}
+	if p := stagePaths(st); len(p) != 3 {
+		t.Fatalf("selectable rows %v", p)
 	}
 }

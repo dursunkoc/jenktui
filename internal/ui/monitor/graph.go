@@ -54,14 +54,20 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 		st := m.stageStyle(s.Status)
 		name := st.Render(nodeGlyph(s.Status)+"─") + " " + m.stageName(s)
 		add(name, m.stageDur(s, o.Now), []int{i}, s.Status == jenkins.StageRunning)
+		last := lastDrawn(1, s.Children)
 		for j, b := range s.Children {
+			if !drawnAt(1, b) {
+				continue
+			}
 			tee, pipe := "├─ ", "│  "
-			if j == len(s.Children)-1 {
+			if j == last {
 				tee, pipe = "└─ ", "   "
 			}
 			add(st.Render(tee)+m.branchName(b), m.stageDur(b, o.Now), []int{i, j}, b.Status == jenkins.StageRunning)
 			for k, c := range b.Children {
-				add(st.Render(pipe)+m.branchName(c), m.stageDur(c, o.Now), []int{i, j, k}, c.Status == jenkins.StageRunning)
+				if drawnAt(2, c) {
+					add(st.Render(pipe)+m.branchName(c), m.stageDur(c, o.Now), []int{i, j, k}, c.Status == jenkins.StageRunning)
+				}
 			}
 		}
 	}
@@ -80,6 +86,21 @@ func (m *model) stageGraph(stages []jenkins.Stage, o graphOpts) []graphLine {
 		out[i] = r.line
 	}
 	return out
+}
+
+// drawnAt reports whether child is drawn under a parent that sits depth
+// levels down the graph (1 = a top-level stage, 2 = a branch): a stage's
+// Parallel children are its branches, a branch's other children its chain.
+func drawnAt(depth int, child jenkins.Stage) bool { return child.Parallel == (depth == 1) }
+
+// lastDrawn is the index of the last child drawn under a parent at depth.
+func lastDrawn(depth int, kids []jenkins.Stage) int {
+	for i := len(kids) - 1; i >= 0; i-- {
+		if drawnAt(depth, kids[i]) {
+			return i
+		}
+	}
+	return -1
 }
 
 // stageName is a stage's name, bold while it runs, with the paused text.

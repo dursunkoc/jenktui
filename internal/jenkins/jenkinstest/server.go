@@ -38,6 +38,25 @@ const (
 	StagePausedInput = "PAUSED_PENDING_INPUT"
 )
 
+// Plugins that add stage structure, for Server.Plugins.
+const (
+	PipelineGraphView = "pipeline-graph-view"
+)
+
+// States of the Pipeline Graph View plugin's stages/tree JSON.
+const (
+	GraphQueued   = "queued"
+	GraphRunning  = "running"
+	GraphPaused   = "paused"
+	GraphSkipped  = "skipped"
+	GraphNotBuilt = "not_built"
+	GraphFinished = "finished"
+	GraphSuccess  = "success"
+	GraphUnstable = "unstable"
+	GraphFailure  = "failure"
+	GraphAborted  = "aborted"
+)
+
 // CrumbHeaderName is the CSRF header the fake expects when the crumb issuer is on.
 const (
 	CrumbHeaderName   = "Jenkins-Crumb"
@@ -179,6 +198,21 @@ type Stage struct {
 	Log      string // console output of this node, served by wfapi/log
 }
 
+// GraphStage is one node of the Pipeline Graph View stages/tree JSON, as the
+// plugin sends it: Children are the nested nodes (the branches of a parallel
+// stage, the stages inside a branch) and Next is the next stage of a
+// sequential chain (its nextSibling).
+type GraphStage struct {
+	ID       string // "" = generated ("g1", "g2", ...)
+	Name     string
+	State    string // Graph* constants, or anything for an unknown one
+	Parallel bool   // type PARALLEL (a branch) instead of STAGE
+	Duration time.Duration
+	Start    time.Time
+	Children []GraphStage
+	Next     *GraphStage
+}
+
 // QueueItem is an entry in the build queue.
 type QueueItem struct {
 	ID         int
@@ -215,6 +249,7 @@ type node struct {
 	disabled bool
 	pipeline bool
 	stages   []Stage
+	graph    []GraphStage        // served by Pipeline Graph View's stages/tree
 	log      string              // console output of the last build
 	reports  map[int]*TestReport // by build number; 0 = whatever build is last
 }
@@ -242,6 +277,8 @@ type Server struct {
 	stops          []Stop
 	cancels        []int             // queue item ids passed to /queue/cancelItem
 	rejects        map[string]reject // job full name -> forced answer to trigger POSTs
+	plugins        map[string]bool   // installed plugins that add stage structure; none by default
+	hits           []string          // every request path, in order
 }
 
 type reject struct {
@@ -532,6 +569,41 @@ func (j *Job) Pipeline(stages ...Stage) *Job {
 	return j
 }
 
+// GraphTree sets what Pipeline Graph View's stages/tree answers for the job's
+// last build. It is served only while the plugin is installed (Server.Plugins).
+func (j *Job) GraphTree(stages ...GraphStage) *Job {
+	j.s.mu.Lock()
+	defer j.s.mu.Unlock()
+	j.n.graph = stages
+	return j
+}
+
+// Plugins sets which stage-structure plugins are installed (PipelineGraphView);
+// the default is none. A plugin's endpoints answer 404 while it is not
+// installed, so it can be switched off mid-test.
+func (s *Server) Plugins(names ...string) *Server {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.plugins = map[string]bool{}
+	for _, n := range names {
+		s.plugins[n] = true
+	}
+	return s
+}
+
+// Hits counts the requests so far whose path contains substr.
+func (s *Server) Hits(substr string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, p := range s.hits {
+		if strings.Contains(p, substr) {
+			n++
+		}
+	}
+	return n
+}
+
 // AddQueueItem adds an item to the queue. ID 0 allocates one; the final ID is returned.
 func (s *Server) AddQueueItem(q QueueItem) int {
 	s.mu.Lock()
@@ -810,6 +882,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+	s.hits = append(s.hits, r.URL.Path)
 	segs := splitPath(r.URL.EscapedPath())
 	for i, sg := range segs {
 		// Decode once, but keep an encoded '/' encoded: branch job names are
@@ -960,6 +1033,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		text := `<span class="pipeline-new-node">[Pipeline] ` + html.EscapeString(st.Name) + `</span>` + "\n" +
 			`<span class="pipeline-node-` + rest[3] + `">` + html.EscapeString(st.Log) + `</span>`
 		writeJSON(w, map[string]any{"nodeId": rest[3], "nodeStatus": st.Status, "length": len(text), "hasMore": false, "text": text})
+	case len(rest) == 3 && rest[1] == "stages" && rest[2] == "tree":
+		if !s.plugins[PipelineGraphView] || n.graph == nil || n.last == nil ||
+			(rest[0] != "lastBuild" && rest[0] != strconv.Itoa(n.last.Number)) {
+			http.NotFound(w, r)
+			return
+		}
+		next := 0
+		writeJSON(w, map[string]any{"status": "ok", "data": map[string]any{
+			"complete": !n.last.Building, "stages": graphJSON(n.graph, &next),
+		}})
 	case len(rest) == 2 && rest[0] == "wfapi" && rest[1] == "runs":
 		if !n.pipeline {
 			http.NotFound(w, r)
@@ -1281,6 +1364,47 @@ func findStage(stages []Stage, id string) (Stage, bool) {
 		}
 	}
 	return Stage{}, false
+}
+
+// graphJSON renders stages as the plugin does, numbering nodes without an ID.
+func graphJSON(stages []GraphStage, next *int) []map[string]any {
+	out := []map[string]any{}
+	for _, st := range stages {
+		out = append(out, graphNodeJSON(st, next))
+	}
+	return out
+}
+
+func graphNodeJSON(st GraphStage, next *int) map[string]any {
+	id := st.ID
+	if id == "" {
+		*next++
+		id = "g" + strconv.Itoa(*next)
+	}
+	typ := "STAGE"
+	if st.Parallel {
+		typ = "PARALLEL"
+	}
+	m := map[string]any{
+		"id": id, "name": st.Name, "state": st.State, "type": typ,
+		"title": st.Name, "pauseDurationMillis": 0,
+		"startTimeMillis": startMillis(st.Start), "totalDurationMillis": st.Duration.Milliseconds(),
+		"children": graphJSON(st.Children, next), "nextSibling": nil,
+	}
+	if st.State == GraphRunning {
+		m["totalDurationMillis"] = nil
+	}
+	if st.Next != nil {
+		m["nextSibling"] = graphNodeJSON(*st.Next, next)
+	}
+	return m
+}
+
+func startMillis(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
 }
 
 func mustAtoi(s string) int { n, _ := strconv.Atoi(s); return n }

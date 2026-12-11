@@ -167,7 +167,8 @@ func lineWith(stages []jenkins.Stage, status jenkins.StageStatus) int {
 		}
 		path = []int{i}
 		for cur := s; ; {
-			next := slices.IndexFunc(cur.Children, func(c jenkins.Stage) bool { return c.Status == status })
+			depth := len(path)
+			next := slices.IndexFunc(cur.Children, func(c jenkins.Stage) bool { return drawnAt(depth, c) && c.Status == status })
 			if next < 0 {
 				break
 			}

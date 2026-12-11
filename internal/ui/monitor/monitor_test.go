@@ -58,7 +58,7 @@ func (f *fakeClient) BuildStatus(_ context.Context, job string, n int) (jenkins.
 	}
 	return b, nil
 }
-func (f *fakeClient) Stages(_ context.Context, job string, _ int) ([]jenkins.Stage, error) {
+func (f *fakeClient) StageGraph(_ context.Context, job string, _ int) ([]jenkins.Stage, error) {
 	if f.stageN == nil {
 		f.stageN = map[string]int{}
 	}
@@ -328,7 +328,7 @@ func TestNavigationDetailsAndTruncation(t *testing.T) {
 		builds: map[string]map[int]jenkins.Build{"a": {1: {Number: 1, Building: true}}, "b": {1: {Number: 1, Building: true}}},
 		stages: []jenkins.Stage{
 			{Name: "Build", Status: jenkins.StageSuccess, Duration: 5 * time.Second},
-			{Name: "Verify", Status: jenkins.StageRunning, Children: []jenkins.Stage{{Name: "unit", Status: jenkins.StageSuccess}, {Name: "it", Status: jenkins.StageRunning}}},
+			{Name: "Verify", Status: jenkins.StageRunning, Children: []jenkins.Stage{{Name: "unit", Parallel: true, Status: jenkins.StageSuccess}, {Name: "it", Parallel: true, Status: jenkins.StageRunning}}},
 			{Name: "Deploy-to-production-environment-in-the-eu-west-region", Status: jenkins.StageNotExecuted},
 		},
 	}
@@ -913,7 +913,7 @@ func TestDetailsArrowsMoveStages(t *testing.T) {
 	m.deps.Now = time.Now
 	m.runs = []runState{{run: Run{Job: "a"}, phase: phFinished, result: "FAILURE", stages: []jenkins.Stage{
 		{Name: "Build", Status: jenkins.StageSuccess},
-		{Name: "Test", Status: jenkins.StageFailed, Children: []jenkins.Stage{{Name: "unit", Status: jenkins.StageFailed}}},
+		{Name: "Test", Status: jenkins.StageFailed, Children: []jenkins.Stage{{Name: "unit", Parallel: true, Status: jenkins.StageFailed}}},
 	}}, {run: Run{Job: "b"}, phase: phFinished, result: "FAILURE"}}
 	down := tea.KeyMsg{Type: tea.KeyDown}
 	for range 5 {
@@ -1241,7 +1241,7 @@ func stagedLog(t *testing.T) (*model, *fakeClient) {
 	c.stageLogs = map[string]string{"11": "step one out\n", "12": "step two out", "2": "plain stage out\n"}
 	m.runs[1].stages = []jenkins.Stage{
 		{ID: "1", Name: "Build", Status: jenkins.StageFailed, Children: []jenkins.Stage{
-			{ID: "11", Name: "sh one", Status: jenkins.StageSuccess}, {ID: "12", Name: "sh two", Status: jenkins.StageFailed}}},
+			{ID: "11", Name: "sh one", Parallel: true, Status: jenkins.StageSuccess}, {ID: "12", Name: "sh two", Parallel: true, Status: jenkins.StageFailed}}},
 		{ID: "2", Name: "Deploy", Status: jenkins.StageNotExecuted},
 	}
 	m.h, m.w = 12, 70
@@ -1262,12 +1262,12 @@ func TestStageLogOfSelectedStageStepAndWholeBuild(t *testing.T) {
 		t.Fatalf("fetched %v / %v", c.stageLogN, c.logStarts)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	// Line 1 is the step "sh two": only its own output, named with its stage.
+	// Line 2 is the branch "sh two": only its own output, named with its stage.
 	m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	m.Update(pressKey(m, 'l')())
 	v = ansi.Strip(m.View())
-	if !strings.Contains(v, "step sh two (Build)") || !strings.Contains(v, "step two out") || strings.Contains(v, "step one out") {
+	if !strings.Contains(v, "branch sh two (Build)") || !strings.Contains(v, "step two out") || strings.Contains(v, "step one out") {
 		t.Fatalf("step log:\n%s", v)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -1344,6 +1344,44 @@ func TestStageLogLooksUpStepsOfAStageWithoutChildren(t *testing.T) {
 	m.Update(pressKey(m, 'l')())
 	if v = ansi.Strip(m.View()); !strings.Contains(v, "own node") {
 		t.Fatalf("no steps => the stage's own node:\n%s", v)
+	}
+}
+
+// Branches and chain stages carry real node ids: l on one opens that node's
+// steps, as for a leaf stage.
+func TestStageLogOfBranchAndChainRows(t *testing.T) {
+	m, c := logTail(t)
+	m.h, m.w = 14, 70
+	c.stageLogs = map[string]string{"s1": "unit step\n", "s2": "setup step\n", "s3": "run step\n"}
+	c.steps = map[string][]jenkins.Stage{
+		"10": {{ID: "s1", Name: "sh"}}, "12": {{ID: "s2", Name: "sh"}}, "13": {{ID: "s3", Name: "sh"}},
+	}
+	m.runs[1].stages = []jenkins.Stage{{ID: "9", Name: "Test", Status: jenkins.StageFailed, Children: []jenkins.Stage{
+		{ID: "10", Name: "unit", Parallel: true, Status: jenkins.StageSuccess},
+		{ID: "11", Name: "integration", Parallel: true, Status: jenkins.StageFailed, Children: []jenkins.Stage{
+			{ID: "12", Name: "setup", Status: jenkins.StageSuccess},
+			{ID: "13", Name: "run", Status: jenkins.StageFailed},
+		}},
+	}}}
+	// rows: 0 Test, 1 unit, 2 integration, 3 setup, 4 run
+	open := func(row int) string {
+		m.stageCur = row
+		m.Update(pressKey(m, 'l')())
+		v := ansi.Strip(m.View())
+		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		return v
+	}
+	if v := open(1); !strings.Contains(v, "branch unit (Test)") || !strings.Contains(v, "unit step") || strings.Contains(v, "setup step") {
+		t.Fatalf("branch:\n%s", v)
+	}
+	if v := open(3); !strings.Contains(v, "setup step") || strings.Contains(v, "run step") {
+		t.Fatalf("chain stage:\n%s", v)
+	}
+	if v := open(2); !strings.Contains(v, "setup step") || !strings.Contains(v, "run step") || strings.Contains(v, "unit step") {
+		t.Fatalf("branch with a chain is its chain's output:\n%s", v)
+	}
+	if v := open(0); !strings.Contains(v, "unit step") || !strings.Contains(v, "run step") {
+		t.Fatalf("stage with branches:\n%s", v)
 	}
 }
 

@@ -33,7 +33,7 @@ const (
 type Client interface {
 	ResolveQueue(ctx context.Context, ref jenkins.QueueRef) (jenkins.QueueStatus, error)
 	BuildStatus(ctx context.Context, fullName string, number int) (jenkins.Build, error)
-	Stages(ctx context.Context, fullName string, number int) ([]jenkins.Stage, error)
+	StageGraph(ctx context.Context, fullName string, number int) ([]jenkins.Stage, error)
 	ConsoleText(ctx context.Context, fullName string, number int, start int64) (jenkins.LogChunk, error)
 	StageLog(ctx context.Context, fullName string, number int, nodeID string) (string, error)
 	StageSteps(ctx context.Context, fullName string, number int, stageID string) ([]jenkins.Stage, error)
@@ -661,9 +661,14 @@ func stagePaths(stages []jenkins.Stage) [][]int {
 	for i, s := range stages {
 		out = append(out, []int{i})
 		for j, b := range s.Children {
+			if !drawnAt(1, b) {
+				continue
+			}
 			out = append(out, []int{i, j})
-			for k := range b.Children {
-				out = append(out, []int{i, j, k})
+			for k, c := range b.Children {
+				if drawnAt(2, c) {
+					out = append(out, []int{i, j, k})
+				}
 			}
 		}
 	}
@@ -692,7 +697,7 @@ func (m *model) detailStages() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		stages, err := client.Stages(ctx, st.run.Job, st.num)
+		stages, err := client.StageGraph(ctx, st.run.Job, st.num)
 		return stagesMsg{epoch: epoch, job: st.run.Job, rev: st.rev, num: st.num, stages: stages, err: err}
 	}
 }
@@ -814,7 +819,7 @@ func pollRun(ctx context.Context, c Client, triggered time.Time, st runState, de
 		st.stages = nil
 	}
 	if (st.phase == phRunning || detail && !st.success() && !st.stagesFinal) && !st.noStages && st.num > 0 {
-		stages, err := c.Stages(ctx, job, st.num)
+		stages, err := c.StageGraph(ctx, job, st.num)
 		switch {
 		case errors.Is(err, jenkins.ErrNoStages):
 			st.noStages, st.stages = true, nil
