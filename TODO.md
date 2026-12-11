@@ -10,13 +10,13 @@ Work left for jenktui 1.0, then known gaps and ideas for later. Tick items off a
 
 Nothing here is done until it is ticked by whoever did it. The release itself is the owner's call (HANDOFF, "Releasing").
 
-- [ ] CI green on all three systems, including the full Windows run (`./...`; it ran two packages before, and no Windows run of the rest has happened yet).
-- [ ] The owner's Stage Graph checks (list under "Stage Graph" below), or the decision to ship with them open (the README and release notes say they are open).
-- [ ] Tag `v1.0.0` (`git tag -a v1.0.0 -m "jenktui v1.0.0"`, then push the tag); the release job builds the archives.
-- [ ] Attach the notes: `gh release edit v1.0.0 --notes-file docs/release-notes-1.0.0.md` once goreleaser has finished (its generated changelog is the fallback).
-- [ ] Homebrew formula updated to 1.0.0 by the release job; `brew upgrade jenktui` works.
+- [x] CI green on all three systems, including the full Windows run (`./...`; it ran two packages before, and no Windows run of the rest has happened yet). Done 2026-12-11: run 48844545632 on `4730b75`, all three green, including the full Windows run.
+- [x] The owner's Stage Graph checks, or the decision to ship with them open: the owner shipped 1.0.0 with them open (the README and release notes say so); the checks stay open under "Stage Graph" below.
+- [x] Tag `v1.0.0` (`git tag -a v1.0.0 -m "jenktui v1.0.0"`, then push the tag); the release job builds the archives. Done: tagged on `4730b75`; the release job produced six archives plus `checksums.txt`; the macOS arm64 binary prints `jenktui v1.0.0 (commit 4730b75, built 2026-12-11)`.
+- [x] Attach the notes: `gh release edit v1.0.0 --notes-file docs/release-notes-1.0.0.md` once goreleaser has finished (its generated changelog is the fallback). Done.
+- [ ] Homebrew formula updated to 1.0.0 by the release job (checked: the tap says `version "1.0.0"`); still to try by hand: `brew upgrade jenktui`.
 - [x] Fix the places that name the current version: this section, HANDOFF "Released", the "unreleased" status lines of `docs/spec-aligned-columns.md` and `docs/spec-stage-graph.md`, and the date in `CHANGELOG.md` (the `1.0.0` heading, plus a new empty `Unreleased`).
-- [ ] Push the wiki (the Stability page is committed locally).
+- [x] Push the wiki (the Stability page is committed locally). Done (`fd8d880`).
 - [ ] Publish the two articles.
 
 - [x] Push, and CI green on every commit pushed so far.
