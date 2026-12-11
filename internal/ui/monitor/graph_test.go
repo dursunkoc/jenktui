@@ -333,3 +333,61 @@ func TestGraphDrawsOnlyParallelChildrenAsBranches(t *testing.T) {
 		t.Fatalf("selectable rows %v", p)
 	}
 }
+
+func manyBranches(n int, mod func(i int, b *jenkins.Stage)) []jenkins.Stage {
+	var kids []jenkins.Stage
+	for i := 0; i < n; i++ {
+		b := jenkins.Stage{Name: "b" + string(rune('a'+i)), Parallel: true, Status: jenkins.StageSuccess, Duration: time.Duration(i+1) * time.Second}
+		if mod != nil {
+			mod(i, &b)
+		}
+		kids = append(kids, b)
+	}
+	return []jenkins.Stage{{Name: "Test", Status: jenkins.StageRunning, Children: kids}}
+}
+
+func TestGraphFoldsFinishedBranchesInTheListOnly(t *testing.T) {
+	m := columnsModel(100)
+	st := manyBranches(10, func(i int, b *jenkins.Stage) {
+		if i >= 8 {
+			b.Status = jenkins.StageRunning
+		}
+	})
+	got := graphText(m.stageGraph(st, graphOpts{Width: 60, Now: graphNow, FoldBranches: true}))
+	want := []string{"◉─ Test", "├─ ✔ 8 more succeeded", "├─ ⟳ bi                 9s", "└─ ⟳ bj                10s"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("folded:\n%s", strings.Join(got, "\n"))
+	}
+	lines := m.stageGraph(st, graphOpts{Width: 60, Now: graphNow, FoldBranches: true})
+	if lines[1].Path != nil || lines[1].Running {
+		t.Fatalf("fold line must not be selectable: %+v", lines[1])
+	}
+	if n := len(m.stageGraph(st, graphOpts{Width: 60, Now: graphNow})); n != 11 {
+		t.Fatalf("details draws every branch, got %d lines", n)
+	}
+}
+
+func TestGraphSixBranchesNeverFold(t *testing.T) {
+	m := columnsModel(100)
+	if n := len(m.stageGraph(manyBranches(6, nil), graphOpts{Width: 60, Now: graphNow, FoldBranches: true})); n != 7 {
+		t.Fatalf("lines = %d, want 7", n)
+	}
+}
+
+func TestGraphSevenBranchesKeepsFailedAndFoldsRest(t *testing.T) {
+	m := columnsModel(100)
+	st := manyBranches(7, func(i int, b *jenkins.Stage) {
+		if i == 3 {
+			b.Status = jenkins.StageFailed
+		}
+	})
+	got := graphText(m.stageGraph(st, graphOpts{Width: 60, Now: graphNow, FoldBranches: true}))
+	want := []string{"◉─ Test", "├─ ✔ 6 more succeeded", "└─ ✘ bd                4s"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("folded:\n%s", strings.Join(got, "\n"))
+	}
+	lines := m.stageGraph(st, graphOpts{Width: 60, Now: graphNow, FoldBranches: true})
+	if p := lines[2].Path; len(p) != 2 || p[1] != 3 {
+		t.Fatalf("kept branch keeps its own index path: %v", p)
+	}
+}
