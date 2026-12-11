@@ -126,7 +126,13 @@ func shopFixture(t *testing.T) *jenkinstest.Server {
 			g("Deploy", jenkinstest.GraphQueued, 0),
 		)
 	f.Job("shop/web/build").LastBuild(shotBuild(92, "SUCCESS", 3*time.Hour, 2*time.Minute+5*time.Second))
-	f.Job("shop/web/e2e").Builds(shotHistory(33, time.Hour, 8*time.Minute+40*time.Second, "SUCCESS", "SUCCESS", "UNSTABLE", "SUCCESS", "UNSTABLE")...)
+	e2e := shotHistory(33, time.Hour, 8*time.Minute+40*time.Second, "SUCCESS", "SUCCESS", "UNSTABLE", "SUCCESS", "UNSTABLE")
+	e2e = append(e2e, jenkinstest.Build{Number: 34, Building: true, Timestamp: time.Now().Add(-48 * time.Second), EstimatedDuration: 9 * time.Minute})
+	f.Job("shop/web/e2e").Builds(e2e...).Pipeline( // a second running build, left collapsed to show its Note summary
+		jenkinstest.Stage{Name: "Install", Status: jenkinstest.StageSuccess, Duration: 25 * time.Second},
+		jenkinstest.Stage{Name: "Browser tests", Status: jenkinstest.StageInProgress},
+		jenkinstest.Stage{Name: "Report", Status: jenkinstest.StageNotExecuted},
+	)
 	f.Job("shop/docs/publish").LastBuild(shotBuild(14, "SUCCESS", 26*time.Hour, 41*time.Second))
 	pay := f.Multibranch("shop/payments")
 	pay.Branch("main").LastBuild(shotBuild(76, "SUCCESS", 5*time.Hour, 4*time.Minute))
@@ -204,7 +210,7 @@ jobs = ["shop/payments/main", "shop/payments/feature%2Frefund-flow"]
 	h.key("s") // show the successful jobs too
 	time.Sleep(600 * time.Millisecond)
 	h.send(spinner.TickMsg{}) // let the refresh spinner's minimum visible time end
-	h.key("down")             // the running integration build: its Stage Graph opens under it
+	h.key("down", "right")    // the running integration build: open its Stage Graph (web/e2e stays collapsed, with its summary)
 	h.expect("integration")
 	snap("monitor", 24)
 	h.key("up")

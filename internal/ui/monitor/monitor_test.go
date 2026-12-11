@@ -251,6 +251,7 @@ func TestLifecycleAndContext(t *testing.T) {
 	if m.runs[0].phase != phRunning || m.runs[0].num != 7 || len(m.runs[0].stages) != 2 {
 		t.Fatalf("running: %+v", m.runs[0])
 	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRight}) // graphs are collapsed until expanded
 	v := ansi.Strip(shown(m))
 	for _, w := range []string{"RUNNING", "job", "#7", "1m00s", "●─ Build", "◉─ Test"} {
 		if !strings.Contains(v, w) {
@@ -344,6 +345,7 @@ func TestNavigationDetailsAndTruncation(t *testing.T) {
 	if m.cursor != 0 {
 		t.Fatal("up")
 	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRight})
 	v := m.View() // the body; the Router fits the subtitle to the title row
 	if sv := ansi.Strip(v); !strings.Contains(sv, "◉─ Verify") || !strings.Contains(sv, "├─ ✔ unit") || !strings.Contains(sv, "└─ ⟳ it") {
 		t.Fatalf("parallel rendering:\n%s", ansi.Strip(v))

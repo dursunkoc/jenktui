@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
@@ -172,7 +173,7 @@ func TestGraphPathsAndSelectable(t *testing.T) {
 func graphListModel(w, h int) *model {
 	m := columnsModel(w)
 	m.h = h
-	m.runs[0].phase, m.runs[0].result = phRunning, ""
+	m.runs[0].phase, m.runs[0].result, m.runs[0].num = phRunning, "", 7
 	m.runs[0].build = jenkins.Build{Number: 7, Building: true, Timestamp: graphNow.Add(-time.Minute)}
 	m.runs[0].stages = graphStages()
 	m.runs[1].stages = []jenkins.Stage{
@@ -183,27 +184,26 @@ func graphListModel(w, h int) *model {
 	return m
 }
 
-func TestListShowsGraphForCursorBuildAndNoteForOthers(t *testing.T) {
+func TestListShowsGraphOfExpandedBuildsAndNoteForCollapsed(t *testing.T) {
 	m := graphListModel(120, 40)
 	m.cursor = 0
+	pressArrow(m, tea.KeyRight)
 	v := ansi.Strip(m.body())
-	for _, w := range []string{"●─ Provision", "◉─ Test", "└─", "○─ Deploy", "Verify · 3 of 5"} {
-		if w == "└─" {
-			continue
-		}
+	for _, w := range []string{"●─ Provision", "◉─ Test", "○─ Deploy", "Verify · 3 of 5"} {
 		if !strings.Contains(v, w) {
 			t.Errorf("missing %q:\n%s", w, v)
 		}
 	}
 	if strings.Contains(v, "Test · 2 of 3") {
-		t.Errorf("the cursor build keeps its graph, not the Note summary:\n%s", v)
+		t.Errorf("the expanded build keeps its graph, not the Note summary:\n%s", v)
 	}
 	if strings.Contains(v, "●─ Build") {
-		t.Errorf("only the cursor build draws a graph:\n%s", v)
+		t.Errorf("only the expanded build draws a graph:\n%s", v)
 	}
+	// The graph stays where it is when the cursor moves on.
 	m.cursor = 1
 	v = ansi.Strip(m.body())
-	if !strings.Contains(v, "◉─ Verify") || !strings.Contains(v, "Test · 2 of 3") || strings.Contains(v, "●─ Provision") {
+	if !strings.Contains(v, "◉─ Test") || !strings.Contains(v, "Verify · 3 of 5") || strings.Contains(v, "◉─ Verify") {
 		t.Errorf("cursor on the second build:\n%s", v)
 	}
 }
@@ -211,6 +211,7 @@ func TestListShowsGraphForCursorBuildAndNoteForOthers(t *testing.T) {
 func TestListDropsConnectorsThenScrolls(t *testing.T) {
 	m := graphListModel(120, 40)
 	m.cursor = 0
+	pressArrow(m, tea.KeyRight)
 	full := len(strings.Split(m.body(), "\n"))
 	// 4 runs, graph 9 lines with connectors, 7 without. Header takes 2.
 	m.h = 2 + 4 + 9 - 1 // one line short with connectors

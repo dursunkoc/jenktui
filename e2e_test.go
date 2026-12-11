@@ -1057,6 +1057,7 @@ func TestTriggerSingleJobNoParamsThroughMonitor(t *testing.T) {
 			h.expectRow(tc.job, "RUNNING", "#40")
 			h.expectNot("QUEUED")
 			if tc.pipeline {
+				h.key("right")
 				h.expect("●─ Compile", "◉─ Package", "○─ Deploy")
 			} else {
 				h.expectNot("Compile", "⟳")

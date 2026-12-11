@@ -158,9 +158,10 @@ type model struct {
 	hideSuccess bool
 	cursor      int // index into the visible rows
 	details     bool
-	log         *logView // the console log over the details view, when open
-	logGen      seq      // bumped when a log opens or closes; drops stale log messages
-	stageCur    int      // highlighted line (stage or parallel child) in the details view
+	log         *logView       // the console log over the details view, when open
+	logGen      seq            // bumped when a log opens or closes; drops stale log messages
+	open        map[string]int // job -> build number whose Stage Graph is expanded in the list
+	stageCur    int            // highlighted line (stage or parallel child) in the details view
 	w, h        int
 
 	gen     seq          // bumped on every poll cycle start and on exit; stale msgs are dropped
@@ -438,7 +439,7 @@ func (m *model) Keys() []key.Binding {
 			key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back to list")),
 			core.KeyQuit)
 	}
-	ks := append([]key.Binding{keyDetails, keyShow, keyRefresh, keyFailed}, m.actionKeys()...)
+	ks := append([]key.Binding{keyDetails, keyExpand, keyCollapse, keyShow, keyRefresh, keyFailed}, m.actionKeys()...)
 	if m.abortable() {
 		ks = append(ks, keyAbort)
 	}
@@ -458,7 +459,7 @@ func (m *model) FullHelp() []core.HelpGroup {
 	}
 	return []core.HelpGroup{
 		{Title: "Navigation", Keys: []key.Binding{core.KeyUp, core.KeyDown}},
-		{Title: "Run Monitor", Keys: append(append([]key.Binding{keyDetails, keyShow, keyRefresh, keyFailed, keyJump}, m.actionKeys()...), append(m.abortKeys(), m.rerunKeys()...)...)},
+		{Title: "Run Monitor", Keys: append(append([]key.Binding{keyDetails, keyExpand, keyCollapse, keyShow, keyRefresh, keyFailed, keyJump}, m.actionKeys()...), append(m.abortKeys(), m.rerunKeys()...)...)},
 		{Title: "General", Keys: []key.Binding{core.KeyBack, core.KeyQuit}},
 	}
 }
@@ -572,6 +573,8 @@ func (m *model) key(msg tea.KeyMsg) (core.Screen, tea.Cmd) {
 		return m, m.confirmKey(msg)
 	case key.Matches(msg, keyJump):
 		return m, m.jumpToFailed()
+	case key.Matches(msg, keyExpand, keyCollapse) && !m.details:
+		return m, m.expandKey(key.Matches(msg, keyExpand))
 	case key.Matches(msg, keyAbort):
 		return m, m.abortKey()
 	case key.Matches(msg, keyRerun):
@@ -720,7 +723,7 @@ func (m *model) startCycle(manual bool) tea.Cmd {
 			continue
 		}
 		m.runs[i].lastPolled = now
-		cmds = append(cmds, m.pollCmd(m.gen, m.runs[i], m.detailOpen(i)))
+		cmds = append(cmds, m.pollCmd(m.gen, m.runs[i], m.detailOpen(i) || m.expanded(m.runs[i])))
 	}
 	m.pending = len(cmds)
 	if m.pending == 0 {

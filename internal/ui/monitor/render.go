@@ -57,25 +57,40 @@ func (m *model) body() string {
 	cells := m.allCells()
 	cw := m.widthsOf(cells)
 	// The list is a flat run of lines so it can scroll by line: one line per
-	// build, and the Stage Graph under the build at the cursor.
+	// build, and the Stage Graph under every expanded build. The cursor
+	// build's graph gets what is left of the screen after the other lines;
+	// over it, its connector lines are dropped.
+	blocks := make([][]string, len(vis))
+	others := 0
+	for vi, i := range vis {
+		blocks[vi] = []string{m.rowAt(vi, i, cells[i], cw)}
+		if vi != m.cursor {
+			g, _ := m.graphFor(i, 0)
+			blocks[vi] = append(blocks[vi], g...)
+		}
+		if vi != m.cursor {
+			others += len(blocks[vi])
+		}
+	}
 	budget := 0
 	if m.h > 0 {
-		budget = m.h - 2 - len(vis)
+		budget = m.h - 2 - others - 1
 	}
 	var all []string
 	cursorLine, graphEnd, focus := 0, 0, -1
 	for vi, i := range vis {
-		all = append(all, m.rowAt(vi, i, cells[i], cw))
-		if vi != m.cursor {
-			continue
+		if vi == m.cursor {
+			cursorLine = len(all)
+			g, f := m.graphFor(i, budget)
+			if f >= 0 {
+				focus = len(all) + 1 + f
+			}
+			blocks[vi] = append(blocks[vi], g...)
 		}
-		cursorLine = len(all) - 1
-		g, f := m.graphFor(i, budget)
-		if f >= 0 {
-			focus = len(all) + f
+		all = append(all, blocks[vi]...)
+		if vi == m.cursor {
+			graphEnd = len(all)
 		}
-		all = append(all, g...)
-		graphEnd = len(all)
 	}
 	// Window the lines so the cursor build stays visible (one line is the
 	// blank line under the title; the status line is the Subtitle). A graph
@@ -182,9 +197,9 @@ var runTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
 }}
 
 // cells are the table cells of one run, styled; empty ones stay blank.
-func (m *model) cells(st runState) []string {
+func (m *model) cells(st runState, pad string) []string {
 	c := make([]string, 7)
-	c[0], c[1] = m.badge(st), m.jobName(st.run.Job)
+	c[0], c[1] = m.badge(st), pad+m.jobName(st.run.Job)
 	if st.num > 0 {
 		c[2] = fmt.Sprintf("#%d", st.num)
 	}
@@ -204,11 +219,16 @@ func (m *model) cells(st runState) []string {
 // allCells are the cells of every run, computed once per render.
 func (m *model) allCells() [][]string {
 	rows := make([][]string, len(m.runs))
+	room := slices.ContainsFunc(m.runs, runState.expandable)
 	for i, st := range m.runs {
-		rows[i] = m.cells(st)
-		// A running build that is not under the cursor summarises its
-		// stages in the Note column (the cursor build draws its graph).
-		if st.phase == phRunning && st.pollErr == nil {
+		pad := ""
+		if room {
+			pad = m.marker(st)
+		}
+		rows[i] = m.cells(st, pad)
+		// A collapsed running build summarises its stages in the Note
+		// column; an expanded one draws its graph instead.
+		if st.phase == phRunning && st.pollErr == nil && !m.expanded(st) {
 			if t := m.stageSummary(st.stages); t != "" {
 				rows[i][6] = m.th.MutedTxt.Render(t)
 			}
@@ -234,32 +254,18 @@ func (m *model) block(vi, i int) []string {
 	return m.blockAt(vi, i, cells[i], m.widthsOf(cells))
 }
 
-// blockAt is run i's row, with its Stage Graph under it when it is at the
-// cursor (drawn with connectors and without a height limit).
+// blockAt is run i's row, with its Stage Graph under it when it is expanded
+// (drawn with connectors and without a height limit).
 func (m *model) blockAt(vi, i int, cells []string, w []int) []string {
-	out := []string{m.rowAt(vi, i, cells, w)}
-	if vi == m.cursor {
-		g, _ := m.graphFor(i, 0)
-		out = append(out, g...)
-	}
-	return out
+	g, _ := m.graphFor(i, 0)
+	return append([]string{m.rowAt(vi, i, cells, w)}, g...)
 }
 
-// rowAt is the one-line row of run i. At the cursor, a running build with
-// stages shows its ordinary note: its Stage Graph is drawn instead of the
-// summary the other running builds carry.
+// rowAt is the one-line row of run i.
 func (m *model) rowAt(vi, i int, cells []string, w []int) string {
-	st := m.runs[i]
 	cur := "  "
 	if vi == m.cursor {
 		cur = m.th.Selected.Render("▸ ")
-		if st.phase == phRunning && len(st.stages) > 0 {
-			cells = append([]string(nil), cells...)
-			cells[6] = ""
-			if t := m.note(st); t != "" {
-				cells[6] = m.th.MutedTxt.Render(t)
-			}
-		}
 	}
 	return m.fit(cur + runTable.Row(cells, w))
 }
@@ -269,7 +275,7 @@ func (m *model) rowAt(vi, i int, cells []string, w []int) string {
 // take (0 = no limit): over it, the connector lines are dropped.
 func (m *model) graphFor(i, budget int) ([]string, int) {
 	st := m.runs[i]
-	if st.phase != phRunning || len(st.stages) == 0 {
+	if !m.expanded(st) || len(st.stages) == 0 {
 		return nil, -1
 	}
 	o := graphOpts{Connectors: true, FoldBranches: true, Now: m.deps.Now()}

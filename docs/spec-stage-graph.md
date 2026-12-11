@@ -177,6 +177,8 @@ If a graph looks wrong, the owner can paste the plugin's JSON for one run, with 
 
 Where the implementation differs from, or settles a question left open by, the text above:
 
+- **Expand and collapse replaces "graph under the cursor build" (owner's later decision, 2026-12-11).** Each job has a marker in the Pipeline cell (`+` collapsed, `-` expanded; ASCII so it cannot be mistaken for the cursor `▸`). Jobs start collapsed and show the Note summary; `→` expands and `←` collapses the job under the cursor; several can be open at once. Running builds, and finished builds that are not successful, can expand (a failed build's stages are fetched the first time); successful, queued and stageless builds have no marker. The state is kept per job and build number, so a new build starts collapsed. Everything the text above says about the graph "under the cursor build" or "other running builds" now reads "an expanded job" and "a collapsed job". A finished non-successful build shows a marker until a fetch finds it has no stages.
+
 - **Tall graphs** follow the first running line; there is no scroll key.
 - **Branches and chains** are drawn only for stages marked `Stage.Parallel` (the plugins set it); `Children` of a `wfapi` stage are steps and are never drawn as branches.
 - **"None" is remembered only after wfapi answered.** A freestyle job (wfapi 404 too) teaches nothing, so the plugins are probed again until a Pipeline job answers.
