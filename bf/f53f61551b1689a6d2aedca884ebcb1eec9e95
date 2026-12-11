@@ -1,0 +1,60 @@
+internal/ui/monitor/actions_test.go
+  s_aff76465bbdc8f::t_aab5118f995282 313
+internal/jenkins/stagegraph_test.go
+  s_aff76465bbdc8f::t_0d1e0eb4f3cb48 1-174
+internal/ui/monitor/actions.go
+  s_aff76465bbdc8f::t_fcf3ff0d0b9805 170-171
+internal/ui/monitor/graph.go
+  s_aff76465bbdc8f::t_fcf3ff0d0b9805 57,59-61,63,68-70,91-103
+  s_aff76465bbdc8f::t_8c65ab4d1d2673 104-105
+internal/jenkins/jenkinstest/server.go
+  s_aff76465bbdc8f::t_0fd8d66d13c548 41-59,201-215,252,280-281,572-606,885,1036-1045,1369-1390,1392-1401,1406,1408
+  s_aff76465bbdc8f::t_828e3ea33f38de 1391,1402-1405,1407,1409
+internal/jenkins/stagegraph.go
+  s_aff76465bbdc8f::t_d55e7be16d8b3f 21-114
+  s_aff76465bbdc8f::t_9287b68c673381 1-20,115-164
+internal/ui/monitor/logview.go
+  s_aff76465bbdc8f::t_beba3776d5fd46 133-135,145,147-165,167,183-194,197
+internal/ui/monitor/columns_test.go
+  s_aff76465bbdc8f::t_aab5118f995282 107-108
+e2e_test.go
+  s_aff76465bbdc8f::t_a667d20b503481 1492-1501,1506-1519
+  s_aff76465bbdc8f::t_3066f56ec7b6da 1502-1505
+internal/ui/monitor/monitor.go
+  s_aff76465bbdc8f::t_fcf3ff0d0b9805 36,664-666,668-671,700,822
+internal/ui/monitor/graph_test.go
+  s_aff76465bbdc8f::t_aab5118f995282 21-22,44,67-68,134,250-251,283
+  s_aff76465bbdc8f::t_398b22f838e938 318-335
+internal/ui/monitor/monitor_test.go
+  s_aff76465bbdc8f::t_aab5118f995282 331,916,1244
+  s_aff76465bbdc8f::t_adc5820dacde24 1355
+  s_aff76465bbdc8f::t_0699f9712f198a 1350-1354,1356-1387
+  s_aff76465bbdc8f::t_fcf3ff0d0b9805 61
+  s_aff76465bbdc8f::t_949a63f76f6fa3 1265,1270
+README.md
+  s_aff76465bbdc8f::t_b4aaa6aa80ef92 215
+docs/HANDOFF.md
+  s_aff76465bbdc8f::t_4cadb108b4a455 82-83
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_5d8ed15313fb88 144
+internal/jenkins/client.go
+  s_aff76465bbdc8f::t_76085a93df0471 53-54
+internal/jenkins/status.go
+  s_aff76465bbdc8f::t_38216d3004207b 259-262,266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bff53f61551b1689a6d2aedca884ebcb1eec9e95",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
