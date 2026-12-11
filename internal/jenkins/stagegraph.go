@@ -23,9 +23,10 @@ type stageSource struct {
 
 // stageSources are the structure sources in the order they are probed; wfapi
 // (Client.Stages) is the fallback after them and is not in the list. To add a
-// source (Blue Ocean), append it here.
+// source, append it here.
 var stageSources = []stageSource{
 	{name: "pipeline-graph-view", fetch: (*Client).pgvStages},
+	{name: "blue-ocean", fetch: (*Client).blueOceanStages},
 }
 
 // stageChoice is what the client has learned about a server.
@@ -37,7 +38,7 @@ type stageChoice struct {
 
 // StageGraph returns the stages of a build (number 0 = last build) with their
 // structure: Parallel Branches and chains of stages inside a branch. It asks
-// the stage sources in order (Pipeline Graph View) and then wfapi (Stages).
+// the stage sources in order (Pipeline Graph View, then Blue Ocean) and then wfapi (Stages).
 // The first source that answers is remembered for the server, so later calls
 // make one request; when none answers, wfapi is used from then on. A later
 // 404 from the chosen source falls back to wfapi for that call only. Like

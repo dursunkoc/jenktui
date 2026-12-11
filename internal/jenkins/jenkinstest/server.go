@@ -41,6 +41,7 @@ const (
 // Plugins that add stage structure, for Server.Plugins.
 const (
 	PipelineGraphView = "pipeline-graph-view"
+	BlueOcean         = "blueocean"
 )
 
 // States of the Pipeline Graph View plugin's stages/tree JSON.
@@ -213,6 +214,21 @@ type GraphStage struct {
 	Next     *GraphStage
 }
 
+// BlueNode is one node of Blue Ocean's runs/<n>/nodes/ JSON, as the plugin
+// sends it (a flat list): a branch has Type "PARALLEL" and FirstParent = the
+// ID of its stage; Edges are the IDs of the next nodes.
+type BlueNode struct {
+	ID          string
+	Name        string
+	State       string // RUNNING, FINISHED, QUEUED, PAUSED, SKIPPED, NOT_BUILT
+	Result      string // SUCCESS, FAILURE, UNSTABLE, ABORTED, NOT_BUILT, UNKNOWN
+	Type        string // "STAGE" (default) or "PARALLEL"
+	FirstParent string // "" = null
+	Edges       []string
+	Duration    time.Duration
+	Start       time.Time
+}
+
 // QueueItem is an entry in the build queue.
 type QueueItem struct {
 	ID         int
@@ -250,6 +266,7 @@ type node struct {
 	pipeline bool
 	stages   []Stage
 	graph    []GraphStage        // served by Pipeline Graph View's stages/tree
+	blue     []BlueNode          // served by Blue Ocean's runs/<n>/nodes/
 	log      string              // console output of the last build
 	reports  map[int]*TestReport // by build number; 0 = whatever build is last
 }
@@ -578,7 +595,17 @@ func (j *Job) GraphTree(stages ...GraphStage) *Job {
 	return j
 }
 
-// Plugins sets which stage-structure plugins are installed (PipelineGraphView);
+// BlueNodes sets what Blue Ocean's runs/<n>/nodes/ answers for the job's last
+// build. It is served only while the plugin is installed (Server.Plugins).
+func (j *Job) BlueNodes(nodes ...BlueNode) *Job {
+	j.s.mu.Lock()
+	defer j.s.mu.Unlock()
+	j.n.blue = nodes
+	return j
+}
+
+// Plugins sets which stage-structure plugins are installed (PipelineGraphView,
+// BlueOcean);
 // the default is none. A plugin's endpoints answer 404 while it is not
 // installed, so it can be switched off mid-test.
 func (s *Server) Plugins(names ...string) *Server {
@@ -929,6 +956,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	case len(segs) >= 2 && segs[0] == "queue":
 		s.serveQueue(w, r, segs)
+		return
+	}
+
+	if len(segs) > 4 && segs[0] == "blue" && segs[1] == "rest" {
+		s.serveBlueOcean(w, r, segs[4:])
 		return
 	}
 
@@ -1551,4 +1583,49 @@ func canon(key string) string {
 		parts[i] = url.PathEscape(p)
 	}
 	return strings.Join(parts, "/")
+}
+
+// serveBlueOcean answers /blue/rest/organizations/jenkins/<segs>: only
+// pipelines/<name>(/pipelines/<name> | /branches/<name>)*/runs/<n>/nodes/ and
+// only while the plugin is installed. Segments are decoded once, so a branch
+// name sent double-encoded ("feature%252Fx") matches the encoded job key
+// ("feature%2Fx"). The caller holds s.mu.
+func (s *Server) serveBlueOcean(w http.ResponseWriter, r *http.Request, segs []string) {
+	var names []string
+	i := 0
+	for i+1 < len(segs) && (segs[i] == "pipelines" || segs[i] == "branches") {
+		names = append(names, segs[i+1])
+		i += 2
+	}
+	rest := segs[i:]
+	n, ok := s.nodes[strings.Join(names, "/")]
+	if !s.plugins[BlueOcean] || !ok || len(rest) != 3 || rest[0] != "runs" || rest[2] != "nodes" ||
+		n.blue == nil || n.last == nil || rest[1] != strconv.Itoa(n.last.Number) {
+		http.NotFound(w, r)
+		return
+	}
+	out := []map[string]any{}
+	for _, b := range n.blue {
+		typ, edges := b.Type, []map[string]any{}
+		if typ == "" {
+			typ = "STAGE"
+		}
+		for _, e := range b.Edges {
+			edges = append(edges, map[string]any{"id": e, "type": "STAGE"})
+		}
+		var parent any
+		if b.FirstParent != "" {
+			parent = b.FirstParent
+		}
+		var start any
+		if !b.Start.IsZero() {
+			start = b.Start.UTC().Format("2006-01-02T15:04:05.000-0700")
+		}
+		out = append(out, map[string]any{
+			"_class": "io.jenkins.blueocean.rest.impl.pipeline.PipelineNodeImpl",
+			"id":     b.ID, "displayName": b.Name, "state": b.State, "result": b.Result, "type": typ,
+			"firstParent": parent, "edges": edges, "durationInMillis": b.Duration.Milliseconds(), "startTime": start,
+		})
+	}
+	writeJSON(w, out)
 }

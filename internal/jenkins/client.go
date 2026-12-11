@@ -52,6 +52,9 @@ type Client struct {
 	crumbValue string
 
 	stageChoice stageChoice // which stage source answered (StageGraph)
+
+	mbMu       sync.Mutex
+	mbProjects map[string]bool // Multibranch Projects seen by ListCatalog (blueOceanPath)
 }
 
 // New builds a Client with the requested TLS settings.
@@ -246,6 +249,14 @@ func (c *Client) ListCatalog(ctx context.Context, parent string) (Catalog, error
 	}
 	sort.Slice(cat.Jobs, func(i, j int) bool { return cat.Jobs[i].FullName < cat.Jobs[j].FullName })
 	sort.Strings(cat.MultibranchProjects)
+	c.mbMu.Lock()
+	if c.mbProjects == nil {
+		c.mbProjects = map[string]bool{}
+	}
+	for _, p := range cat.MultibranchProjects {
+		c.mbProjects[p] = true
+	}
+	c.mbMu.Unlock()
 	return cat, nil
 }
 
