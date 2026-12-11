@@ -1,0 +1,52 @@
+e2e_presets_tree_test.go
+  s_aff76465bbdc8f::t_06c096239c4e89 30-31,48,62,117
+internal/ui/trigger/presets_test.go
+  s_aff76465bbdc8f::t_66297e17eccd7f 194,202,219
+e2e_test.go
+  s_aff76465bbdc8f::t_88c96530cb163c 1158,1193,1315,1820
+  s_aff76465bbdc8f::t_06c096239c4e89 1166
+internal/ui/trigger/trigger_test.go
+  s_aff76465bbdc8f::t_66297e17eccd7f 7,107-112,115,172,235,299,319
+docs/ui-contract.md
+  s_aff76465bbdc8f::t_8d6c8014b742f6 164
+internal/presetview/presetview_test.go
+  s_aff76465bbdc8f::t_5112a87ccd520e 120
+  s_aff76465bbdc8f::t_9dfd4c3d9adb51 4,39,67-68,70,85,90,109-119,121-151,153-154
+  s_aff76465bbdc8f::t_8dec74d366730c 152
+README.md
+  s_aff76465bbdc8f::t_8d6c8014b742f6 212
+internal/ui/trigger/presetstep_test.go
+  s_aff76465bbdc8f::t_91c79c47451f2f 128-129,140
+  s_aff76465bbdc8f::t_66297e17eccd7f 65,127,154
+internal/ui/trigger/aligned_test.go
+  s_aff76465bbdc8f::t_fd90f0f66ef405 1-93
+internal/presetview/presetview.go
+  s_aff76465bbdc8f::t_b8ab02ef1c7c2e 13-14,16,47-49,76,82,85,87,90,94,97,100,102,104,115-128,130-143,145
+e2e_presets_test.go
+  s_aff76465bbdc8f::t_88c96530cb163c 49,132-133,171,179
+  s_aff76465bbdc8f::t_2378cf0ff0bb31 139,190
+  s_aff76465bbdc8f::t_06c096239c4e89 134-135,141,236,271
+internal/ui/trigger/presets.go
+  s_aff76465bbdc8f::t_ab549d52cdd7a5 345,347,352,356
+  s_aff76465bbdc8f::t_724e2be5839350 13,19,321-329,331,333-336,338-342,344,357-358,361-363,365,393-399
+  s_aff76465bbdc8f::t_626037d713be8d 400-401
+internal/ui/trigger/trigger.go
+  s_aff76465bbdc8f::t_53b62905c801aa 252-254,559-565,585,591-596
+  s_aff76465bbdc8f::t_5f7dbe11fb1a1d 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b28a823d4f5bc1073fd1bcc3419425fa44c8a49f",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
