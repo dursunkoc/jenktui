@@ -3,6 +3,7 @@ package collections
 import (
 	"context"
 	"errors"
+	"github.com/charmbracelet/x/ansi"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -781,5 +782,14 @@ func TestBreadcrumbCollapsesMiddle(t *testing.T) {
 	}
 	if got := Breadcrumb(names[:2], 1); got != "one › two" {
 		t.Fatal(got)
+	}
+}
+
+// The destination list's first column is titled Folder.
+func TestDestinationListTitleIsFolder(t *testing.T) {
+	r := newRig(t, jenkins.Catalog{}, config.Collection{Name: "A"})
+	s := newDest(&env{deps: r.deps, theme: core.NewTheme()}, "Move to", true, nil, func(string) error { return nil })
+	if v := ansi.Strip(s.View()); !strings.Contains(v, "Folder") || strings.Contains(v, "Pipeline") {
+		t.Fatalf("view:\n%s", v)
 	}
 }
