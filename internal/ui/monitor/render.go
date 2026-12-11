@@ -54,9 +54,10 @@ func (m *model) body() string {
 		return m.detailView()
 	}
 	var blocks [][]string
-	cw := m.colWidths()
+	cells := m.allCells()
+	cw := m.widthsOf(cells)
 	for vi, i := range vis {
-		blocks = append(blocks, m.blockAt(vi, i, cw))
+		blocks = append(blocks, m.blockAt(vi, i, cells[i], cw))
 	}
 	// Window the blocks so the cursor stays visible (one line is the blank
 	// line under the title; the status line is the Subtitle).
@@ -147,8 +148,9 @@ func (m *model) fit(s string) string {
 }
 
 // runTable lays out the run rows: Status, Pipeline, Build, Duration, Age,
-// History, Note. When the row does not fit, the note is cut first, then the
-// history is hidden, then the Pipeline shrinks to 12.
+// History, Note. When the row does not fit, the note is cut down to 8 columns
+// (below that it is hidden), then the history is hidden, then the Pipeline
+// shrinks to 12.
 var runTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
 	{Title: "Status"},
 	{Title: "Pipeline", Min: 12, Shrink: 3},
@@ -156,7 +158,7 @@ var runTable = widgets.Table{Gap: "  ", Columns: []widgets.Column{
 	{Title: "Duration", Align: widgets.Right},
 	{Title: "Age", Align: widgets.Right},
 	{Title: "History", Hide: true, Shrink: 2},
-	{Title: "Note", Shrink: 1},
+	{Title: "Note", Hide: true, Min: 8, Shrink: 1},
 }}
 
 // cells are the table cells of one run, styled; empty ones stay blank.
@@ -179,12 +181,17 @@ func (m *model) cells(st runState) []string {
 	return c
 }
 
-// colWidths sizes the columns over every run (not only the visible ones).
-func (m *model) colWidths() []int {
+// allCells are the cells of every run, computed once per render.
+func (m *model) allCells() [][]string {
 	rows := make([][]string, len(m.runs))
 	for i, st := range m.runs {
 		rows[i] = m.cells(st)
 	}
+	return rows
+}
+
+// widthsOf sizes the columns over every run (not only the visible ones).
+func (m *model) widthsOf(rows [][]string) []int {
 	avail := 1 << 20
 	if m.w > 0 {
 		avail = m.w - 2
@@ -192,15 +199,21 @@ func (m *model) colWidths() []int {
 	return runTable.Widths(rows, avail)
 }
 
-func (m *model) block(vi, i int) []string { return m.blockAt(vi, i, m.colWidths()) }
+func (m *model) colWidths() []int { return m.widthsOf(m.allCells()) }
 
-func (m *model) blockAt(vi, i int, w []int) []string {
+// block is run i drawn on its own (the widths come from all runs).
+func (m *model) block(vi, i int) []string {
+	cells := m.allCells()
+	return m.blockAt(vi, i, cells[i], m.widthsOf(cells))
+}
+
+func (m *model) blockAt(vi, i int, cells []string, w []int) []string {
 	st := m.runs[i]
 	cur := "  "
 	if vi == m.cursor {
 		cur = m.th.Selected.Render("▸ ")
 	}
-	out := []string{m.fit(cur + runTable.Row(m.cells(st), w))}
+	out := []string{m.fit(cur + runTable.Row(cells, w))}
 	if row := m.stageRow(st.stages); row != "" && st.phase == phRunning {
 		out = append(out, m.fit("    "+row))
 	}

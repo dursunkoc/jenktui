@@ -86,6 +86,17 @@ func TestRunRowsNarrowTerminal(t *testing.T) {
 	if h := ansi.Strip(runTable.Header(m.colWidths())); strings.Contains(h, "History") {
 		t.Errorf("history should be hidden: %q", h)
 	}
+	// Only the pipeline is left to give way: it stops at 12 columns.
+	m.w = 50
+	cw := m.colWidths()
+	if cw[colPipeline] != 12 || cw[colHistory] != 0 || cw[colNote] != 0 {
+		t.Errorf("at 50 columns: pipeline 12, history and note hidden, got %v", cw)
+	}
+	for i := range m.runs {
+		if r := ansi.Strip(m.block(0, i)[0]); lipgloss.Width(r) > m.w {
+			t.Errorf("row %d too wide at %d: %q", i, m.w, r)
+		}
+	}
 }
 
 func TestStageDurationsLineUp(t *testing.T) {
@@ -159,5 +170,48 @@ func TestCommitColumnsStartTogether(t *testing.T) {
 	}
 	if !strings.Contains(l[2], "A very long author …") {
 		t.Errorf("author not cut: %q", l[2])
+	}
+}
+
+// colIdx names the run table columns used below.
+const (
+	colPipeline = 1
+	colHistory  = 5
+	colNote     = 6
+)
+
+func TestRunColumnsGiveWayInOrder(t *testing.T) {
+	m := columnsModel(200)
+	m.runs[2].why = "the integration suite failed twice"
+	m.md.hist = map[buildKey][]jenkins.Build{{job: "long-pipeline-name", num: 1234}: {{Number: 1234, Result: "SUCCESS"}, {Number: 1233, Result: "FAILURE"}}}
+	full := m.colWidths()
+	if full[colNote] == 0 || full[colHistory] == 0 {
+		t.Fatalf("wide terminal should show note and history: %v", full)
+	}
+	var seenHistoryHidden, seenPipelineMin bool
+	for w := 200; w >= 30; w-- {
+		m.w = w
+		cw := m.colWidths()
+		if n := cw[colNote]; n != 0 && n < 8 {
+			t.Fatalf("width %d: note shrunk to %d, want hidden below 8: %v", w, n, cw)
+		}
+		if cw[colHistory] == 0 {
+			seenHistoryHidden = true
+			if cw[colNote] != 0 {
+				t.Fatalf("width %d: history hidden before the note: %v", w, cw)
+			}
+		}
+		if cw[colPipeline] < full[colPipeline] && (cw[colHistory] != 0 || cw[colNote] != 0) {
+			t.Fatalf("width %d: pipeline shrank before history and note went: %v", w, cw)
+		}
+		if cw[colPipeline] == 12 {
+			seenPipelineMin = true
+		}
+		if cw[colPipeline] < 12 {
+			t.Fatalf("width %d: pipeline below 12: %v", w, cw)
+		}
+	}
+	if !seenHistoryHidden || !seenPipelineMin {
+		t.Errorf("history hidden %v, pipeline reached 12 %v", seenHistoryHidden, seenPipelineMin)
 	}
 }
