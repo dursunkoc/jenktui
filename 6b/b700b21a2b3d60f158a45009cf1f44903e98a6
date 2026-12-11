@@ -1,0 +1,21 @@
+docs/spec-stage-graph.md
+  s_aff76465bbdc8f::t_359bf41eae97b9 1-171
+GLOSSARY.md
+  s_aff76465bbdc8f::t_2899ceb2067e93 36-38,41-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6bb700b21a2b3d60f158a45009cf1f44903e98a6",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
