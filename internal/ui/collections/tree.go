@@ -61,6 +61,24 @@ const (
 	folderSep = " › "
 )
 
+// Column titles, and the narrowest the name and branch columns get.
+const (
+	headName   = "Name"
+	headBranch = "Branch"
+	headStatus = "Status"
+	minNameW   = 12
+	minBranchW = 8
+)
+
+// treeTable lays out the name, branch and status columns. When a row would
+// be wider than the screen the name column shrinks first, then the branch
+// column; the status column never does.
+var treeTable = widgets.Table{Gap: colGap, Columns: []widgets.Column{
+	{Title: headName, Min: minNameW, Shrink: 1},
+	{Title: headBranch, Min: minBranchW, Shrink: 2},
+	{Title: headStatus},
+}}
+
 // trow is one line of the tree: a folder, or a job inside the folder at path.
 type trow struct {
 	folder  bool
@@ -957,7 +975,7 @@ func (s *treeScreen) selState(r trow) string {
 }
 
 func (s *treeScreen) rowsHeight() int {
-	h := s.h - 6
+	h := s.h - 7 // the column titles take a line
 	if s.mode != modeList {
 		h -= 3
 	}
@@ -1022,37 +1040,17 @@ func (s *treeScreen) View() string {
 	s.offset = max(min(s.offset, len(s.rows)-1), 0)
 	end := min(s.offset+rh, len(s.rows))
 
-	nameW, branchW, badgeW := 0, 0, 0
-	for _, r := range s.rows {
-		w := 2*r.depth + 2 + lipgloss.Width(r.name)
-		nameW = max(nameW, w)
-		if !r.folder {
-			branchW = max(branchW, lipgloss.Width(r.branch))
-			if r.missing {
-				badgeW = max(badgeW, lipgloss.Width(s.theme.Badge(core.StatusMissing)))
-			} else if r.badge != core.StatusUnknown || s.loaded {
-				badgeW = max(badgeW, lipgloss.Width(s.theme.Badge(r.badge)))
-			}
-		}
-	}
-	avail := s.w - 6 // gutter and checkbox
-	if badgeW > 0 {
-		avail -= len(colGap) + badgeW
-	}
-	if branchW > 0 {
-		avail -= len(colGap) + branchW
-	}
-	nameW = max(min(nameW, avail), 12)
-	b.WriteString("\n")
+	w := treeTable.Widths(s.allCells(), s.w-6) // gutter and checkbox
+	b.WriteString("\n\n" + strings.Repeat(" ", 6) + s.theme.MutedTxt.Render(treeTable.Header(w)))
 	for i := s.offset; i < end; i++ {
-		r := s.rows[i]
-		b.WriteString("\n" + s.renderRow(r, i == s.cursor, nameW, branchW))
+		b.WriteString("\n" + s.renderRow(s.rows[i], i == s.cursor, w))
 	}
 	return b.String()
 }
 
-func (s *treeScreen) renderRow(r trow, cursor bool, nameW, branchW int) string {
-	box := s.selState(r)
+// nameCell is the name column's text: the indent, the open/closed marker and
+// the name.
+func nameCell(r trow) string {
 	marker := "  "
 	if r.folder {
 		marker = "▸ "
@@ -1060,63 +1058,127 @@ func (s *treeScreen) renderRow(r trow, cursor bool, nameW, branchW int) string {
 			marker = "▾ "
 		}
 	}
-	head := box + " " + cell(strings.Repeat("  ", r.depth)+marker+r.name, nameW)
-	extra := "" // the folder's summary, or the job's branch
-	if r.folder {
-		switch {
-		case r.folders > 0:
-			extra = plural(r.folders, "folder") + " · " + plural(r.jobs, "job")
-		case r.jobs > 0:
-			extra = plural(r.jobs, "job")
-		}
-	} else if branchW > 0 {
-		extra = cell(r.branch, branchW)
+	return strings.Repeat("  ", r.depth) + marker + r.name
+}
+
+// summary is a folder's counts, shown in the Branch column.
+func (r trow) summary() string {
+	switch {
+	case r.folders > 0:
+		return plural(r.folders, "folder") + " · " + plural(r.jobs, "job")
+	case r.jobs > 0:
+		return plural(r.jobs, "job")
 	}
-	style := lipgloss.NewStyle()
+	return ""
+}
+
+// branchCell is the text of the Branch column on r.
+func (r trow) branchCell() string {
+	if r.folder {
+		return r.summary()
+	}
+	return r.branch
+}
+
+// badgeOf is the Status column's cell on r, "" when it has none.
+func (s *treeScreen) badgeOf(r trow) string {
+	switch {
+	case r.folder:
+		return ""
+	case r.missing:
+		return s.theme.Badge(core.StatusMissing)
+	case r.badge != core.StatusUnknown || s.loaded:
+		return s.theme.Badge(r.badge)
+	}
+	return ""
+}
+
+// allCells is every node of the tree being shown, open or not and matching
+// the filter or not, as cells, so the columns do not move when a folder opens
+// or closes or the filter changes.
+func (s *treeScreen) allCells() [][]string {
+	var out [][]string
+	add := func(r trow) { out = append(out, []string{nameCell(r), r.branchCell(), s.badgeOf(r)}) }
+	jobs := func(c *config.Collection, p string, depth int) {
+		for _, k := range c.Jobs {
+			n, b, st, miss := s.jobRow(k)
+			add(trow{path: p, key: k, depth: depth, name: n, branch: b, badge: st, missing: miss})
+		}
+	}
+	var walk func(list []config.Collection, parent string, depth int)
+	walk = func(list []config.Collection, parent string, depth int) {
+		for i := range list {
+			c := &list[i]
+			p := joinPath(parent, c.Name)
+			add(trow{folder: true, depth: depth, name: c.Name, folders: c.CountFolders(), jobs: len(c.Subtree())})
+			walk(c.Folders, p, depth+1)
+			jobs(c, p, depth+1)
+		}
+	}
+	if fp := s.focusPath(); fp == "" {
+		walk(s.cs.Items, "", 0)
+	} else if c := s.cs.Get(fp); c != nil {
+		walk(c.Folders, fp, 0)
+		jobs(c, fp, 0)
+	}
+	return out
+}
+
+// drawnWidth is the width of a row drawn at widths w, gaps included.
+func drawnWidth(w []int) int {
+	sum, drawn := 0, 0
+	for _, x := range w {
+		if x > 0 {
+			sum += x
+			drawn++
+		}
+	}
+	if drawn > 1 {
+		sum += (drawn - 1) * len(colGap)
+	}
+	return sum
+}
+
+func (s *treeScreen) renderRow(r trow, cursor bool, w []int) string {
+	box := s.selState(r)
+	badge := s.badgeOf(r)
+	// The badge is drawn after the styled text, so the table lays out the
+	// name and branch columns and the text is padded up to the badge.
+	rw := []int{w[0], w[1], 0}
+	namePart := widgets.Cell(nameCell(r), w[0], widgets.Left)
+	text := treeTable.Row([]string{nameCell(r), r.branchCell()}, rw)
+	if badge != "" || cursor {
+		text += strings.Repeat(" ", max(drawnWidth(rw)-lipgloss.Width(text), 0))
+	}
+	cut := min(len(namePart), len(text)) // the row has no trailing spaces
+	namePart, rest := text[:cut], text[cut:]
+	style, styled := lipgloss.NewStyle(), false
 	switch {
 	case !r.folder && r.missing:
-		style = s.theme.MutedTxt
+		style, styled = s.theme.MutedTxt, true
 	case box == "[x]":
-		style = s.theme.Selected
+		style, styled = s.theme.Selected, true
 	}
 	prefix, gap := "  ", colGap
 	var line string
-	if cursor {
+	switch {
+	case cursor:
 		// Reverse video is readable on any terminal theme; its padding takes
 		// the place of the gutter's second column and of one column of the
 		// gap, so the columns stay where they are on the other rows.
-		plain := head
-		if extra != "" {
-			plain += colGap + extra
-		}
-		line = style.Reverse(true).Bold(true).Render(" " + plain + " ")
+		line = style.Reverse(true).Bold(true).Render(" " + box + " " + text + " ")
 		prefix, gap = s.theme.Selected.Render(">"), colGap[1:]
-	} else if r.folder {
-		line = style.Render(head)
-		if extra != "" {
-			line += colGap + s.theme.MutedTxt.Render(extra)
-		}
-	} else {
-		plain := head
-		if extra != "" {
-			plain += colGap + extra
-		}
-		line = style.Render(plain)
+	case r.folder:
+		line = style.Render(box+" "+namePart) + s.theme.MutedTxt.Render(rest)
+	case !styled:
+		line = box + " " + strings.ReplaceAll(namePart, folderSep, s.theme.MutedTxt.Render(folderSep)) + rest
+	default:
+		line = style.Render(box + " " + text)
 	}
-	if !r.folder {
-		switch {
-		case r.missing:
-			line += gap + s.theme.Badge(core.StatusMissing)
-		case s.loaded:
-			line += gap + s.theme.Badge(r.badge)
-		}
+	if badge != "" {
+		line += gap + badge
 	}
 	return lipgloss.NewStyle().MaxWidth(max(s.w, 1)).Render(prefix + line)
-}
-
-func cell(str string, w int) string {
-	str = ansi.Truncate(str, w, "…")
-	return str + strings.Repeat(" ", max(w-lipgloss.Width(str), 0))
 }
 
 // Subtitle is the count line shown next to the title.
