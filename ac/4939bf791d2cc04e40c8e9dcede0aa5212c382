@@ -1,0 +1,19 @@
+TODO.md
+  s_aff76465bbdc8f::t_970901480928a0 13-17,19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ac4939bf791d2cc04e40c8e9dcede0aa5212c382",
+  "prompts": {},
+  "sessions": {
+    "s_aff76465bbdc8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "964603c5-aff8-4e3c-8dc3-028ede4d61fc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "dursunkoc <dursunkoc@gmail.com>"
+    }
+  }
+}
