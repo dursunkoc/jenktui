@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/dursunkoc/jenktui/internal/jenkins"
@@ -545,4 +546,39 @@ func TestCatalogErrorListsPresetsWithAWarningAndOnlyDSpaceFilterWork(t *testing.
 	if len(f.store.deleted) != 1 || f.store.deleted[0] != "b/build/nightly" {
 		t.Fatalf("deleted %v", f.store.deleted)
 	}
+}
+
+// tails is, for every list line that ends in "N jobs" or MISSING, the screen
+// column where that text ends.
+func (f *fixture) tails() (ends []int) {
+	for _, l := range strings.Split(f.view(), "\n") {
+		l = strings.TrimRight(l, " ")
+		if strings.Contains(l, "[") && (strings.HasSuffix(l, " jobs") || strings.HasSuffix(l, " job") || strings.HasSuffix(l, "MISSING")) {
+			ends = append(ends, lipgloss.Width(l))
+		}
+	}
+	return
+}
+
+func TestCountsAndMissingShareOneColumnAtEveryCursorPosition(t *testing.T) {
+	d := sample()
+	d["gone/job"]["prod"] = vals("X", "2")
+	d["a/deploy"]["日本語のプリセット名"] = vals("ENV", "x")
+	f := newFixture(t, d, "b/build", "a/deploy").init()
+	f.keys("down", "down", "down", "right") // open old, a preset with a missing job
+	f.expect("MISSING")
+	n := len(f.s.rows())
+	for i := 0; i < n; i++ {
+		ends := f.tails()
+		if len(ends) < 4 {
+			t.Fatalf("expected several tails:\n%s", f.view())
+		}
+		for _, e := range ends {
+			if e != ends[0] {
+				t.Fatalf("tails end at %v, want one column (cursor %d):\n%s", ends, i, f.view())
+			}
+		}
+		f.keys("down")
+	}
+	f.expect("日本語のプリセット名")
 }

@@ -162,12 +162,8 @@ func (s *screen) refill() {
 			return cmp.Compare(strings.ToLower(a), strings.ToLower(b))
 		})
 		jn := catalog.JobName(j, s.deps.Parent)
-		label := jn.Name
-		if jn.Branch != "" {
-			label += " / " + jn.Branch
-		}
 		for _, p := range names {
-			out = append(out, widgets.Item{Key: presetMark + j.FullName + presetSep + p, Label: label + presetSep + p})
+			out = append(out, widgets.Item{Key: presetMark + j.FullName + presetSep + p, Label: jn.Name + presetSep + p, Branch: jn.Branch})
 		}
 	}
 	for _, j := range s.jobs {

@@ -436,3 +436,15 @@ func TestNoSelectHidesTheCheckboxColumnAndIgnoresSelectKeys(t *testing.T) {
 		t.Fatalf("header offset:\n%s", v)
 	}
 }
+
+// NameTitle names the first column; it defaults to Pipeline.
+func TestNameTitle(t *testing.T) {
+	for _, c := range []struct{ title, want string }{{"", "Pipeline"}, {"Folder", "Folder"}} {
+		l := NewList(core.NewTheme(), Options{NameTitle: c.title})
+		l.SetItems([]Item{{Key: "a"}, {Key: "日本語"}})
+		head := strings.Split(ansi.Strip(l.View()), "\n")[filterRows-1]
+		if !strings.Contains(head, c.want) {
+			t.Fatalf("NameTitle %q: head %q lacks %q", c.title, head, c.want)
+		}
+	}
+}

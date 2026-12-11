@@ -18,6 +18,7 @@ import (
 
 	"github.com/dursunkoc/jenktui/internal/jenkins"
 	"github.com/dursunkoc/jenktui/internal/ui/core"
+	"github.com/dursunkoc/jenktui/internal/ui/widgets"
 )
 
 // Defaults for zero Deps values.
@@ -361,22 +362,17 @@ func (s *screen) View() string {
 	case len(s.rows) == 0:
 		return s.th.MutedTxt.Render("No Collections yet. Create one under Collections.")
 	}
-	width := 0
-	for _, r := range s.rows {
-		width = max(width, lipgloss.Width(r.name))
-	}
-	width = min(width, max(s.w/3, 10))
+	tbl, rows := s.table()
+	widths := tbl.Widths(rows, s.w-2)
 	var lines []string
-	for i, r := range s.rows {
-		name := ansi.Truncate(r.name, width, "…")
-		name += strings.Repeat(" ", width-lipgloss.Width(name))
-		var line string
+	for i := range s.rows {
+		cells := s.styled(rows[i])
 		if i == s.cursor {
-			line = s.th.Selected.Render("> ") + lipgloss.NewStyle().Reverse(true).Render(name) + "  " + s.summary(r)
+			cells[0] = lipgloss.NewStyle().Reverse(true).Render(widgets.Cell(rows[i][0], widths[0], widgets.Left))
+			lines = append(lines, ansi.Truncate(s.th.Selected.Render("> ")+tbl.Row(cells, widths), s.w, "…"))
 		} else {
-			line = "  " + name + "  " + s.summary(r)
+			lines = append(lines, ansi.Truncate("  "+tbl.Row(cells, widths), s.w, "…"))
 		}
-		lines = append(lines, ansi.Truncate(line, s.w, "…"))
 	}
 	if s.busy {
 		lines = append(lines, "", s.th.MutedTxt.Render("refreshing…"))
@@ -387,30 +383,42 @@ func (s *screen) View() string {
 	return strings.Join(lines, "\n")
 }
 
-// summary is the counts of one row; failed and queued also say what they are
-// in words, so colour is not the only cue.
-func (s *screen) summary(r counts) string {
-	if r.jobs == 0 {
-		return s.th.MutedTxt.Render("no jobs")
+// table is the layout (name, then a right-aligned column per status) and the
+// plain cells of every row; a status that is zero everywhere has no cells, so
+// Widths leaves its column out. Each cell carries its word, so colour is not
+// the only cue.
+func (s *screen) table() (widgets.Table, [][]string) {
+	tbl := widgets.Table{Gap: "  ", Columns: []widgets.Column{
+		{Max: max(s.w/3, 10), Min: 10, Shrink: 1},
+		{Align: widgets.Right}, {Align: widgets.Right}, {Align: widgets.Right},
+		{Align: widgets.Right}, {Align: widgets.Right}, {Align: widgets.Right},
+	}}
+	num := func(n int, word string, always bool) string {
+		if n == 0 && !always {
+			return ""
+		}
+		return fmt.Sprintf("%d %s", n, word)
 	}
-	var parts []string
-	if r.failed > 0 {
-		parts = append(parts, s.th.FailTxt.Render(fmt.Sprintf("%d failed", r.failed)))
+	rows := make([][]string, len(s.rows))
+	for i, r := range s.rows {
+		rows[i] = []string{r.name,
+			num(r.jobs, "jobs", r.jobs == 0 && r.failed+r.running+r.queued+r.missing+r.unreadable == 0),
+			num(r.failed, "failed", false), num(r.running, "running", false),
+			num(r.queued, "queued", false), num(r.missing, "missing", false),
+			num(r.unreadable, "unreadable", false)}
 	}
-	if r.running > 0 {
-		parts = append(parts, fmt.Sprintf("%d running", r.running))
+	return tbl, rows
+}
+
+// styled colours the status cells of one row as before.
+func (s *screen) styled(plain []string) []string {
+	out := append([]string(nil), plain...)
+	styles := []func(...string) string{nil, s.th.MutedTxt.Render, s.th.FailTxt.Render, nil,
+		s.th.WarnTxt.Render, s.th.WarnTxt.Render, s.th.MutedTxt.Render}
+	for c := 1; c < len(out); c++ {
+		if out[c] != "" && styles[c] != nil {
+			out[c] = styles[c](out[c])
+		}
 	}
-	if r.queued > 0 {
-		parts = append(parts, s.th.WarnTxt.Render(fmt.Sprintf("%d queued", r.queued)))
-	}
-	if r.missing > 0 {
-		parts = append(parts, s.th.WarnTxt.Render(fmt.Sprintf("%d missing", r.missing)))
-	}
-	if r.unreadable > 0 {
-		parts = append(parts, s.th.MutedTxt.Render(fmt.Sprintf("%d unreadable", r.unreadable)))
-	}
-	if len(parts) == 0 {
-		return s.th.MutedTxt.Render(fmt.Sprintf("%d jobs, nothing failed or running", r.jobs))
-	}
-	return strings.Join(parts, s.th.MutedTxt.Render(" · "))
+	return out
 }
